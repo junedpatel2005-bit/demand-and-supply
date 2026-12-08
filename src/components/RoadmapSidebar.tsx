@@ -24,8 +24,8 @@ interface RoadmapSidebarProps {
 const STATUS_OPTIONS: ReadonlyArray<{ id: MilestoneStatus | 'all'; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'completed', label: 'Done' },
-  { id: 'in_progress', label: 'Working On It' },
-  { id: 'planned', label: 'Up Next' },
+  { id: 'in_progress', label: 'Working on it' },
+  { id: 'planned', label: 'Up next' },
 ];
 
 export function RoadmapSidebar({
@@ -47,14 +47,14 @@ export function RoadmapSidebar({
     <aside className="sidebar" aria-label="Roadmap phases and milestones">
       <div className="sidebar-controls">
         <div className="search-box">
-          <Search size={14} className="search-icon" />
+          <Search size={16} strokeWidth={1.5} className="search-icon" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => {
               onSearchQueryChange(e.target.value);
             }}
-            placeholder="Search steps, teams, or tasks..."
+            placeholder="Search steps"
             aria-label="Search roadmap milestones"
           />
           {searchQuery && (
@@ -66,7 +66,7 @@ export function RoadmapSidebar({
               }}
               aria-label="Clear search"
             >
-              <X size={13} />
+              <X size={16} strokeWidth={1.5} />
             </button>
           )}
         </div>
@@ -95,7 +95,7 @@ export function RoadmapSidebar({
             onPhaseFilterChange('all');
           }}
         >
-          All Stages
+          All stages
         </button>
         {phaseSummaries.map(({ phase, completed, total }) => (
           <button
@@ -112,7 +112,7 @@ export function RoadmapSidebar({
               aria-hidden="true"
             />
             <span>
-              S{phase.index} · {phase.shortLabel}
+              S{phase.index} {phase.shortLabel}
             </span>
             <span className="phase-count">
               {completed}/{total}
@@ -124,7 +124,7 @@ export function RoadmapSidebar({
       <div className="milestone-list">
         {filteredMilestones.length === 0 ? (
           <div className="empty-list">
-            <p>No steps match your current filter.</p>
+            <p>No steps match your current filter</p>
             <button
               type="button"
               className="btn-secondary"
@@ -134,7 +134,7 @@ export function RoadmapSidebar({
                 onSearchQueryChange('');
               }}
             >
-              Clear Filters
+              Clear filters
             </button>
           </div>
         ) : (

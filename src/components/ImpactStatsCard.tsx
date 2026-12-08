@@ -24,10 +24,14 @@ export function ImpactStatsCard({ stats }: ImpactStatsCardProps) {
         aria-expanded={!collapsed}
       >
         <span className="impact-title">
-          <Gauge size={14} />
-          Site Readiness Preview
+          <Gauge size={16} strokeWidth={1.5} />
+          Site readiness
         </span>
-        {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+        {collapsed ? (
+          <ChevronDown size={16} strokeWidth={1.5} />
+        ) : (
+          <ChevronUp size={16} strokeWidth={1.5} />
+        )}
       </button>
 
       {!collapsed && (
@@ -37,15 +41,15 @@ export function ImpactStatsCard({ stats }: ImpactStatsCardProps) {
             <span className="impact-value">{stats.sellersReadyLabel}</span>
           </div>
           <div className="impact-item">
-            <span className="impact-label">Buyer Search</span>
+            <span className="impact-label">Buyer search</span>
             <span className="impact-value">{stats.buyerSpeedLabel}</span>
           </div>
           <div className="impact-item">
-            <span className="impact-label">Auto-Match</span>
+            <span className="impact-label">Auto-match</span>
             <span className="impact-value">{stats.autoMatchPercent}%</span>
           </div>
           <div className="impact-item">
-            <span className="impact-label">Stock Accuracy</span>
+            <span className="impact-label">Stock accuracy</span>
             <span className="impact-value">{stats.stockSafetyPercent}%</span>
           </div>
         </div>

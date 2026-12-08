@@ -34,21 +34,21 @@ describe('Demand & Supply 3D Roadmap App', () => {
     render(<App />);
 
     expect(screen.getByText(/Demand & Supply/i)).toBeInTheDocument();
-    expect(screen.getByText('3/12 STEPS DONE')).toBeInTheDocument();
+    expect(screen.getByText('3 of 12 done')).toBeInTheDocument();
     expect(screen.getByText('Sign-Up Open')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Pick M-04'));
 
     const inspector = screen.getByLabelText('Details for Live Stock Updates');
     expect(inspector).toBeInTheDocument();
-    expect(within(inspector).getByText('Watch Out For')).toBeInTheDocument();
+    expect(within(inspector).getByText('Watch out for')).toBeInTheDocument();
 
     fireEvent.click(within(inspector).getByRole('button', { name: 'Done' }));
-    expect(screen.getByText('4/12 STEPS DONE')).toBeInTheDocument();
+    expect(screen.getByText('4 of 12 done')).toBeInTheDocument();
     expect(screen.getByText('Live Stock Sync')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Reset/i }));
-    expect(screen.getByText('3/12 STEPS DONE')).toBeInTheDocument();
+    expect(screen.getByText('3 of 12 done')).toBeInTheDocument();
   });
 
   it('allows adding a custom task and saving personal notes on a step', () => {

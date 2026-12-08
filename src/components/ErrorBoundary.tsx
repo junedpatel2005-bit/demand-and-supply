@@ -33,12 +33,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="error-fallback" role="alert">
           <div className="error-card">
-            <AlertTriangle size={28} className="error-icon" />
-            <h2>3D Roadmap Unavailable</h2>
+            <AlertTriangle size={16} strokeWidth={1.5} className="error-icon" />
+            <h2>3D roadmap unavailable</h2>
             <p>{this.state.errorMessage}</p>
             <button type="button" className="btn-primary" onClick={this.handleReload}>
-              <RotateCcw size={15} />
-              Retry Scene
+              <RotateCcw size={16} strokeWidth={1.5} />
+              Retry scene
             </button>
           </div>
         </div>

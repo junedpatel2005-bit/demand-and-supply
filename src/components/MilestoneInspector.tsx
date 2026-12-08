@@ -79,7 +79,7 @@ export function MilestoneInspector({
         <div className="inspector-badges">
           <span className="milestone-code">{milestone.code}</span>
           {phase && (
-            <span className="phase-tag" style={{ borderColor: phase.colorHex }}>
+            <span className="phase-tag">
               <span
                 className="phase-dot"
                 style={{ backgroundColor: phase.colorHex }}
@@ -98,9 +98,9 @@ export function MilestoneInspector({
               onStep(-1);
             }}
             aria-label="Previous step"
-            title="Previous step (←)"
+            title="Previous step"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={16} strokeWidth={1.5} />
           </button>
           <button
             type="button"
@@ -109,18 +109,18 @@ export function MilestoneInspector({
               onStep(1);
             }}
             aria-label="Next step"
-            title="Next step (→)"
+            title="Next step"
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={16} strokeWidth={1.5} />
           </button>
           <button
             type="button"
             className="icon-btn"
             onClick={onClose}
             aria-label="Close inspector"
-            title="Close (Esc)"
+            title="Close"
           >
-            <X size={16} />
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
       </div>
@@ -138,18 +138,18 @@ export function MilestoneInspector({
         <p className="inspector-summary">{milestone.summary}</p>
 
         <div className="example-box">
-          <Lightbulb size={15} className="example-icon" />
+          <Lightbulb size={16} strokeWidth={1.5} className="callout-icon" />
           <p>{milestone.example}</p>
         </div>
 
         <div className="inspector-meta-grid">
           <div className="meta-box">
-            <span className="meta-label">TIMELINE</span>
+            <span className="meta-label">Timeline</span>
             <span className="meta-value">{milestone.timeframe}</span>
           </div>
           <div className="meta-box">
             <span className="meta-label">
-              <Users size={11} /> TEAM
+              <Users size={16} strokeWidth={1.5} /> Team
             </span>
             <span className="meta-value">{milestone.ownerTeam}</span>
           </div>
@@ -177,7 +177,7 @@ export function MilestoneInspector({
 
         <section className="inspector-section">
           <h3 className="section-heading">
-            <Wrench size={13} /> Tools Needed
+            <Wrench size={16} strokeWidth={1.5} /> Tools needed
           </h3>
           <div className="tools-row">
             {milestone.tools.map((tool) => (
@@ -192,7 +192,7 @@ export function MilestoneInspector({
           <div className="section-heading-row">
             <h3 className="section-heading">Checklist</h3>
             <span className="mono-label">
-              {completedTasks}/{milestone.deliverablesState.length}
+              {completedTasks} of {milestone.deliverablesState.length}
             </span>
           </div>
           <ul className="deliverables-list">
@@ -211,9 +211,17 @@ export function MilestoneInspector({
                   }}
                 >
                   {item.done ? (
-                    <CheckCircle2 size={16} className="deliverable-check" />
+                    <CheckCircle2
+                      size={16}
+                      strokeWidth={1.5}
+                      className="deliverable-check"
+                    />
                   ) : (
-                    <Circle size={16} className="deliverable-uncheck" />
+                    <Circle
+                      size={16}
+                      strokeWidth={1.5}
+                      className="deliverable-uncheck"
+                    />
                   )}
                   <span>{item.label}</span>
                 </button>
@@ -227,7 +235,7 @@ export function MilestoneInspector({
                     aria-label={`Remove task ${item.label}`}
                     title="Remove custom task"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={16} strokeWidth={1.5} />
                   </button>
                 )}
               </li>
@@ -241,7 +249,7 @@ export function MilestoneInspector({
               onChange={(e) => {
                 setNewTaskText(e.target.value);
               }}
-              placeholder="Add your own task..."
+              placeholder="New task"
               aria-label="Add custom task"
               maxLength={160}
             />
@@ -250,7 +258,7 @@ export function MilestoneInspector({
               className="btn-secondary add-task-btn"
               disabled={!newTaskText.trim()}
             >
-              <Plus size={14} />
+              <Plus size={16} strokeWidth={1.5} />
               Add
             </button>
           </form>
@@ -258,7 +266,7 @@ export function MilestoneInspector({
 
         <section className="inspector-section">
           <h3 className="section-heading">
-            <Target size={13} /> Goals
+            <Target size={16} strokeWidth={1.5} /> Goals
           </h3>
           <ul className="metrics-list">
             {milestone.successMetrics.map((metric) => (
@@ -268,16 +276,16 @@ export function MilestoneInspector({
         </section>
 
         <div className="risk-box">
-          <AlertCircle size={15} className="risk-icon" />
+          <AlertCircle size={16} strokeWidth={1.5} className="callout-icon" />
           <div>
-            <span className="risk-label">Watch Out For</span>
+            <span className="risk-label">Watch out for</span>
             <p>{milestone.riskTip}</p>
           </div>
         </div>
 
         <section className="inspector-section">
           <h3 className="section-heading">
-            <StickyNote size={13} /> Your Notes
+            <StickyNote size={16} strokeWidth={1.5} /> Your notes
           </h3>
           <textarea
             className="notes-textarea"
@@ -286,7 +294,7 @@ export function MilestoneInspector({
             onChange={(e) => {
               onUpdateNote(milestone.id, e.target.value);
             }}
-            placeholder="Write reminders, links, or ideas for this step..."
+            placeholder="Add a note"
             aria-label="Your notes for this step"
             maxLength={2000}
           />
@@ -295,7 +303,7 @@ export function MilestoneInspector({
         {milestone.dependencies.length > 0 && (
           <section className="inspector-section">
             <h3 className="section-heading">
-              <GitBranch size={13} /> Needs These First
+              <GitBranch size={16} strokeWidth={1.5} /> Needs these first
             </h3>
             <div className="dependency-list">
               {milestone.dependencies.map((depId) => {

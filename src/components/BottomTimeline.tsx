@@ -28,7 +28,11 @@ export function BottomTimeline({
         aria-label={tourPlaying ? 'Pause auto tour' : 'Play all steps 1 by 1'}
         title={tourPlaying ? 'Pause auto play' : 'Auto run all steps 1 by 1 with details'}
       >
-        {tourPlaying ? <Pause size={13} /> : <Play size={13} />}
+        {tourPlaying ? (
+          <Pause size={16} strokeWidth={1.5} />
+        ) : (
+          <Play size={16} strokeWidth={1.5} />
+        )}
         <span>{tourPlaying ? 'Pause' : 'Play'}</span>
       </button>
 
@@ -62,10 +66,14 @@ export function BottomTimeline({
       </div>
 
       <div className="controls-hint">
-        <span>Drag: Rotate</span>
-        <span>Scroll: Zoom</span>
-        <span>←/→: Prev / Next</span>
-        <span>Esc: Full View</span>
+        <span>Drag rotate</span>
+        <span>Scroll zoom</span>
+        <span>
+          <kbd className="keycap">←</kbd> <kbd className="keycap">→</kbd> step
+        </span>
+        <span>
+          <kbd className="keycap">Esc</kbd> full view
+        </span>
       </div>
     </nav>
   );

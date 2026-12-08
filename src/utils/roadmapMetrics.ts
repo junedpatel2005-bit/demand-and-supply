@@ -178,8 +178,8 @@ export function formatStatusLabel(status: MilestoneStatus): string {
     case 'completed':
       return 'Done';
     case 'in_progress':
-      return 'Working On It';
+      return 'Working on it';
     case 'planned':
-      return 'Up Next';
+      return 'Up next';
   }
 }

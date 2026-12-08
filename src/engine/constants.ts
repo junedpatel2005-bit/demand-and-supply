@@ -1,8 +1,8 @@
 import type { MilestoneStatus } from '../types/roadmap';
 
 export const SCENE_COLORS = {
-  background: 0x090d13,
-  fog: 0x090d13,
+  background: 0x0f0f10,
+  fog: 0x0f0f10,
   gridMajor: 0x1c2736,
   gridMinor: 0x111923,
   terrainWire: 0x162230,
