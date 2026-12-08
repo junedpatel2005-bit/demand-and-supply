@@ -10,6 +10,7 @@ interface MilestoneNodeVisual {
   readonly beaconCore: THREE.Mesh;
   readonly statusRing: THREE.Mesh;
   readonly selectionHalo: THREE.Mesh;
+  readonly selectionBeam: THREE.Mesh;
   readonly labelAnchorWorld: THREE.Vector3;
   readonly baseBeaconY: number;
 }
@@ -151,6 +152,19 @@ export class MilestoneMarkersManager {
     selectionHalo.position.y = 0.24;
     root.add(selectionHalo);
 
+    // Subtle vertical light beam rising above selected checkpoint
+    const beamGeom = new THREE.CylinderGeometry(0.14, 0.65, 6.2, 16, 1, true);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: statusColor,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const selectionBeam = new THREE.Mesh(beamGeom, beamMat);
+    selectionBeam.position.y = 3.4;
+    root.add(selectionBeam);
+
     // Invisible generous cylinder for reliable pointer raycasting
     const hitGeom = new THREE.CylinderGeometry(2.1, 2.1, 4.5, 12);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -168,6 +182,7 @@ export class MilestoneMarkersManager {
       beaconCore,
       statusRing,
       selectionHalo,
+      selectionBeam,
       labelAnchorWorld,
       baseBeaconY,
     };
@@ -185,12 +200,14 @@ export class MilestoneMarkersManager {
       const beaconMat = node.beaconCore.material as THREE.MeshStandardMaterial;
       const ringMat = node.statusRing.material as THREE.MeshStandardMaterial;
       const haloMat = node.selectionHalo.material as THREE.MeshBasicMaterial;
+      const beamMat = node.selectionBeam.material as THREE.MeshBasicMaterial;
 
       beaconMat.color.setHex(color);
       beaconMat.emissive.setHex(color);
       ringMat.color.setHex(color);
       ringMat.emissive.setHex(color);
       haloMat.color.setHex(color);
+      beamMat.color.setHex(color);
     }
   }
 
@@ -232,6 +249,10 @@ export class MilestoneMarkersManager {
       const haloMat = node.selectionHalo.material as THREE.MeshBasicMaterial;
       const targetHaloOpacity = isSelected ? 0.85 : isHovered ? 0.45 : 0;
       haloMat.opacity = THREE.MathUtils.lerp(haloMat.opacity, targetHaloOpacity, 0.18);
+
+      const beamMat = node.selectionBeam.material as THREE.MeshBasicMaterial;
+      const targetBeamOpacity = isSelected ? 0.2 : 0;
+      beamMat.opacity = THREE.MathUtils.lerp(beamMat.opacity, targetBeamOpacity, 0.16);
 
       const beaconMat = node.beaconCore.material as THREE.MeshStandardMaterial;
       beaconMat.emissiveIntensity = isFilteredOut ? 0.18 : isSelected ? 1.35 : 0.85;

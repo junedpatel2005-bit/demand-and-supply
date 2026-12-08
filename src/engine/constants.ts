@@ -14,6 +14,15 @@ export const SCENE_COLORS = {
   pedestalMetal: 0x2a3646,
   flowSupply: 0x10b981,
   flowDemand: 0xf59e0b,
+  warehouseBody: 0x17222f,
+  warehouseRoof: 0x223244,
+  hubBody: 0x182334,
+  hubGlass: 0x1e3348,
+  cityBlock: 0x111924,
+  cityBlockRim: 0x1d2b3b,
+  dependencyArc: 0x38bdf8,
+  progressDone: 0x10b981,
+  progressPending: 0x263242,
 } as const;
 
 export const STATUS_COLORS: Readonly<Record<MilestoneStatus, number>> = {
@@ -29,7 +38,16 @@ export const ROAD_CONFIG = {
   deckThickness: 0.42,
   shoulderOffset: 5.2,
   dashCount: 72,
-  flowParticleCount: 44,
+  shuttleCount: 28,
+  progressSegments: 96,
+} as const;
+
+export const DECOR_CONFIG = {
+  buildingSideOffset: 10.6,
+  cityBlockCount: 54,
+  cityGridRadiusX: 78,
+  cityGridRadiusZ: 68,
+  roadClearanceRadius: 13.5,
 } as const;
 
 export const CAMERA_CONFIG = {

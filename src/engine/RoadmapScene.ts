@@ -7,8 +7,10 @@ import type {
 } from '../types/roadmap';
 import { CameraRig } from './CameraRig';
 import { INTERACTION_CONFIG, SCENE_COLORS } from './constants';
+import { DependencyArcsManager } from './DependencyArcs';
 import { MilestoneMarkersManager } from './MilestoneMarkers';
 import { buildRoadEnvironment, type RoadFlowController } from './RoadMeshBuilder';
+import { RoadProgressBar } from './RoadProgressBar';
 import {
   createRoadCurve,
   getMilestoneCameraPose,
@@ -31,6 +33,8 @@ export class RoadmapScene {
   private readonly cameraRig: CameraRig;
   private readonly curve: THREE.CatmullRomCurve3;
   private readonly markers: MilestoneMarkersManager;
+  private readonly progressBar: RoadProgressBar;
+  private readonly dependencyArcs: DependencyArcsManager;
   private readonly flowController: RoadFlowController;
   private readonly callbacks: RoadmapSceneCallbacks;
   private readonly raycaster = new THREE.Raycaster();
@@ -39,6 +43,7 @@ export class RoadmapScene {
   private readonly resizeObserver: ResizeObserver;
 
   private milestones: readonly ResolvedMilestone[];
+  private selectedMilestoneId: string | null = null;
   private readonly phases: readonly RoadmapPhase[];
   private readonly phaseMap: ReadonlyMap<RoadmapPhase['id'], RoadmapPhase>;
   private readonly stageAnchors: ReadonlyArray<{
@@ -107,6 +112,13 @@ export class RoadmapScene {
 
     this.markers = new MilestoneMarkersManager(this.curve, milestones, this.phaseMap);
     this.scene.add(this.markers.group);
+
+    this.progressBar = new RoadProgressBar(this.curve);
+    this.progressBar.syncProgress(milestones);
+    this.scene.add(this.progressBar.mesh);
+
+    this.dependencyArcs = new DependencyArcsManager();
+    this.scene.add(this.dependencyArcs.group);
 
     this.bindEvents();
     this.resizeObserver = new ResizeObserver(() => {
@@ -215,10 +227,18 @@ export class RoadmapScene {
   public updateMilestones(milestones: readonly ResolvedMilestone[]): void {
     this.milestones = milestones;
     this.markers.syncMilestones(milestones);
+    this.progressBar.syncProgress(milestones);
+    this.dependencyArcs.updateForSelection(
+      this.curve,
+      milestones,
+      this.selectedMilestoneId,
+    );
   }
 
   public setSelectedMilestone(milestoneId: string | null, shouldFlyTo = true): void {
+    this.selectedMilestoneId = milestoneId;
     this.markers.setSelection(milestoneId);
+    this.dependencyArcs.updateForSelection(this.curve, this.milestones, milestoneId);
     if (!milestoneId || !shouldFlyTo) return;
 
     const milestone = this.milestones.find((m) => m.id === milestoneId);
@@ -310,6 +330,7 @@ export class RoadmapScene {
 
       this.flowController.update(elapsed);
       this.markers.update(elapsed);
+      this.dependencyArcs.update(elapsed);
       this.cameraRig.update(delta);
       this.renderer.render(this.scene, this.cameraRig.camera);
       this.emitProjectedLabels();
@@ -329,6 +350,7 @@ export class RoadmapScene {
     this.resizeObserver.disconnect();
     this.unbindEvents();
     this.cameraRig.dispose();
+    this.dependencyArcs.clearArcs();
 
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {

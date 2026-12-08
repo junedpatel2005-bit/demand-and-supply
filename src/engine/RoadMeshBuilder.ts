@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import type { RoadmapMilestone, RoadmapPhase } from '../types/roadmap';
+import {
+  buildRoadDecor,
+  buildTransportShuttles,
+  type ShuttleFlowController,
+} from './RoadDecorBuilder';
 import { ROAD_CONFIG, SCENE_COLORS } from './constants';
 import { getPhaseGateFrame, sampleRoadFrame } from './roadCurve';
 
-export interface RoadFlowController {
-  update: (elapsedSeconds: number) => void;
-}
+export type RoadFlowController = ShuttleFlowController;
 
 /**
  * Builds a flat ribbon mesh extruded vertically by `thickness` along the spline.
@@ -176,88 +179,6 @@ function buildPhaseGates(
   return gatesGroup;
 }
 
-function buildCenterDashes(curve: THREE.CatmullRomCurve3): THREE.InstancedMesh {
-  const dashGeom = new THREE.BoxGeometry(0.18, 0.04, 1.05);
-  const dashMat = new THREE.MeshStandardMaterial({
-    color: SCENE_COLORS.roadCenterLine,
-    emissive: SCENE_COLORS.roadCenterLine,
-    emissiveIntensity: 0.2,
-    roughness: 0.5,
-  });
-
-  const count = ROAD_CONFIG.dashCount;
-  const instanced = new THREE.InstancedMesh(dashGeom, dashMat, count);
-  const dummy = new THREE.Object3D();
-
-  for (let i = 0; i < count; i += 1) {
-    const t = (i + 0.5) / count;
-    const frame = sampleRoadFrame(curve, t);
-    dummy.position.copy(frame.position).add(new THREE.Vector3(0, 0.05, 0));
-    dummy.lookAt(dummy.position.clone().add(frame.tangent));
-    dummy.updateMatrix();
-    instanced.setMatrixAt(i, dummy.matrix);
-  }
-
-  instanced.instanceMatrix.needsUpdate = true;
-  return instanced;
-}
-
-function buildFlowParticles(curve: THREE.CatmullRomCurve3): {
-  mesh: THREE.InstancedMesh;
-  controller: RoadFlowController;
-} {
-  const count = ROAD_CONFIG.flowParticleCount;
-  const geom = new THREE.SphereGeometry(0.18, 10, 10);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const instanced = new THREE.InstancedMesh(geom, mat, count);
-
-  const supplyColor = new THREE.Color(SCENE_COLORS.flowSupply);
-  const demandColor = new THREE.Color(SCENE_COLORS.flowDemand);
-  const dummy = new THREE.Object3D();
-
-  // Half the particles flow forward (Supply -> Market), half flow in reverse (Demand signals).
-  const lanes = Array.from({ length: count }, (_, idx) => {
-    const isSupplyLane = idx % 2 === 0;
-    return {
-      offset: idx / count,
-      direction: isSupplyLane ? 1 : -1,
-      lateralOffset: isSupplyLane ? -1.25 : 1.25,
-      speed: isSupplyLane ? 0.036 : 0.031,
-      color: isSupplyLane ? supplyColor : demandColor,
-    };
-  });
-
-  lanes.forEach((lane, idx) => {
-    instanced.setColorAt(idx, lane.color);
-  });
-  if (instanced.instanceColor) {
-    instanced.instanceColor.needsUpdate = true;
-  }
-
-  const update = (elapsedSeconds: number): void => {
-    for (let i = 0; i < lanes.length; i += 1) {
-      const lane = lanes[i];
-      if (!lane) continue;
-      const rawT = (lane.offset + elapsedSeconds * lane.speed * lane.direction) % 1;
-      const t = rawT < 0 ? rawT + 1 : rawT;
-      const frame = sampleRoadFrame(curve, t);
-
-      dummy.position
-        .copy(frame.position)
-        .addScaledVector(frame.right, lane.lateralOffset)
-        .add(new THREE.Vector3(0, 0.24, 0));
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      instanced.setMatrixAt(i, dummy.matrix);
-    }
-    instanced.instanceMatrix.needsUpdate = true;
-  };
-
-  update(0);
-
-  return { mesh: instanced, controller: { update } };
-}
-
 export function buildRoadEnvironment(
   curve: THREE.CatmullRomCurve3,
   phases: readonly RoadmapPhase[],
@@ -322,11 +243,11 @@ export function buildRoadEnvironment(
     ),
   );
 
-  group.add(buildCenterDashes(curve));
   group.add(buildPhaseGates(curve, phases, milestones));
+  group.add(buildRoadDecor(curve));
 
-  const flow = buildFlowParticles(curve);
-  group.add(flow.mesh);
+  const shuttles = buildTransportShuttles(curve);
+  group.add(shuttles.mesh);
 
-  return { group, flowController: flow.controller };
+  return { group, flowController: shuttles.controller };
 }
