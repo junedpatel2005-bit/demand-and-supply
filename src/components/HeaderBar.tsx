@@ -1,18 +1,26 @@
 import {
   ArrowLeftRight,
+  BookOpen,
   Compass,
   PanelLeftClose,
   PanelLeftOpen,
   Pause,
   Play,
   RotateCcw,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 
 interface HeaderBarProps {
   readonly sidebarOpen: boolean;
   readonly tourPlaying: boolean;
+  readonly guideOpen: boolean;
+  readonly voiceEnabled: boolean;
+  readonly speechSupported: boolean;
   readonly onToggleSidebar: () => void;
   readonly onToggleTour: () => void;
+  readonly onToggleGuide: () => void;
+  readonly onToggleVoice: () => void;
   readonly onOverviewClick: () => void;
   readonly onResetProgress: () => void;
   readonly completion: {
@@ -26,8 +34,13 @@ interface HeaderBarProps {
 export function HeaderBar({
   sidebarOpen,
   tourPlaying,
+  guideOpen,
+  voiceEnabled,
+  speechSupported,
   onToggleSidebar,
   onToggleTour,
+  onToggleGuide,
+  onToggleVoice,
   onOverviewClick,
   onResetProgress,
   completion,
@@ -89,6 +102,33 @@ export function HeaderBar({
       </div>
 
       <div className="header-actions">
+        {speechSupported && (
+          <button
+            type="button"
+            className={`btn-secondary ${voiceEnabled ? 'btn-tour-active' : ''}`}
+            onClick={onToggleVoice}
+            aria-label={voiceEnabled ? 'Mute voice narration' : 'Enable voice narration'}
+            title={voiceEnabled ? 'Voice narration on' : 'Voice narration muted'}
+          >
+            {voiceEnabled ? (
+              <Volume2 size={16} strokeWidth={1.5} />
+            ) : (
+              <VolumeX size={16} strokeWidth={1.5} />
+            )}
+            <span>{voiceEnabled ? 'Voice on' : 'Muted'}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          className={`btn-secondary ${guideOpen ? 'btn-tour-active' : ''}`}
+          onClick={onToggleGuide}
+          title="Explain how the Demand & Supply 3D roadmap works"
+        >
+          <BookOpen size={16} strokeWidth={1.5} />
+          <span>Guide</span>
+        </button>
+
         <button
           type="button"
           className={`btn-secondary ${tourPlaying ? 'btn-tour-active' : ''}`}

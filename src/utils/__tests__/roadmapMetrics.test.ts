@@ -27,6 +27,10 @@ describe('roadmapData invariants', () => {
       expect(milestone.tools.length).toBeGreaterThan(0);
       expect(milestone.example.length).toBeGreaterThan(0);
       expect(milestone.riskTip.length).toBeGreaterThan(0);
+      expect(milestone.whyItMatters.length).toBeGreaterThan(0);
+      expect(milestone.howItWorks.length).toBeGreaterThan(0);
+      expect(milestone.includes.length).toBeGreaterThan(0);
+      expect(milestone.whoUsesIt.length).toBeGreaterThan(0);
       prevProgress = milestone.roadProgress;
     }
 

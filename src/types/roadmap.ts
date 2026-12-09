@@ -39,6 +39,10 @@ export interface RoadmapMilestone {
   readonly phaseId: PhaseId;
   readonly title: string;
   readonly summary: string;
+  readonly whyItMatters: string;
+  readonly howItWorks: readonly string[];
+  readonly includes: readonly string[];
+  readonly whoUsesIt: readonly string[];
   readonly example: string;
   readonly tools: readonly string[];
   readonly riskTip: string;

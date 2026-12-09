@@ -59,9 +59,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'foundation',
     title: 'Product List & Database',
     summary:
-      'Create the main database to store products, units, prices, and warehouse locations.',
+      'Create the main database to store every product, category, measurement unit, currency, and city region in one clean structure.',
+    whyItMatters:
+      'Without one shared product list, sellers write different names for the same item and buyers cannot compare prices accurately.',
+    howItWorks: [
+      'Every item gets a unique product code (SKU), category, and standard unit like kg, box, or liter.',
+      'Warehouses and buyer locations link to city and region zones for distance calculation.',
+      'Database migrations create tables automatically so every developer has the exact same setup.',
+    ],
+    includes: [
+      'Product & category database tables',
+      'Unit & currency conversion lookup',
+      'Region & city zone directory',
+      'Sample test catalog with starter items',
+    ],
+    whoUsesIt: ['Backend Team', 'Sellers', 'Buyers'],
     example:
-      'Example: Both "25kg Flour Bag" and "1kg Sugar Pack" share clear product codes, units, and city regions.',
+      'Example: Both "25kg Flour Bag" and "1kg Sugar Pack" share clear product codes, units, and city regions so prices compare cleanly.',
     tools: ['PostgreSQL', 'Prisma / SQL', 'Docker'],
     riskTip:
       'Keep units consistent early (kg, box, liter) so prices are easy to compare later.',
@@ -87,9 +101,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'foundation',
     title: 'User Login & Roles',
     summary:
-      'Add safe sign-in and separate screens for Buyers, Sellers, and Admins.',
+      'Add secure sign-in, company accounts, and separate screens and permissions for Buyers, Sellers, and Admins.',
+    whyItMatters:
+      'Buyers and sellers must never see each other’s private orders, pricing contracts, or bank details.',
+    howItWorks: [
+      'Users sign in with email and password or company invite link and receive a short-lived secure token.',
+      'The server checks the user role (Buyer, Seller, or Admin) before loading any page or API data.',
+      'Every login, password reset, and permission change is recorded in an activity log.',
+    ],
+    includes: [
+      'Sign-up, login, and password reset screens',
+      'Company workspace & team member invites',
+      'Server-side permission checks for every API route',
+      'Security activity log for admins',
+    ],
+    whoUsesIt: ['Buyers', 'Sellers', 'Admins'],
     example:
-      'Example: A Seller sees stock & order tools, while a Buyer only sees search, quotes, and orders.',
+      'Example: A Seller sees stock & order tools, while a Buyer only sees product search, quotes, and their own orders.',
     tools: ['JWT Auth', 'Role Rules', 'Audit Log'],
     riskTip:
       'Always check permissions on the server, never only in the browser UI.',
@@ -115,9 +143,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'supply',
     title: 'Seller Sign-Up & Checks',
     summary:
-      'Easy sign-up flow for sellers to add their business details, warehouse address, and documents.',
+      'Build a step-by-step onboarding portal where sellers submit business documents, warehouse addresses, and delivery zones for admin verification.',
+    whyItMatters:
+      'Buyers only trust a marketplace when every seller is verified as a real business with real warehouses.',
+    howItWorks: [
+      'Seller fills out company info, tax ID, and uploads business verification documents.',
+      'Seller pins their warehouse locations on a map and sets how far they deliver (e.g. 50 km or nationwide).',
+      'Admin reviews the application and clicks Approve or Request Changes with a clear reason.',
+    ],
+    includes: [
+      'Multi-step Seller onboarding wizard with auto-save drafts',
+      'Document upload & status tracker (Pending / Approved)',
+      'Warehouse map pin & delivery radius editor',
+      'Admin verification review queue',
+    ],
+    whoUsesIt: ['Sellers', 'Admins'],
     example:
-      'Example: A new supplier uploads their business license, marks a 50 km delivery radius, and gets approved.',
+      'Example: A new supplier uploads their business license, marks a 50 km delivery radius, and gets approved within 24 hours.',
     tools: ['React Forms', 'File Storage', 'Maps API'],
     riskTip:
       'Save draft progress at each step so sellers do not lose data if they close the page.',
@@ -143,7 +185,21 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'supply',
     title: 'Live Stock Updates',
     summary:
-      'Keep stock numbers updated in real time so buyers never order out-of-stock items.',
+      'Keep seller inventory accurate in real time through API sync and spreadsheet uploads, with automatic stock locks during checkout.',
+    whyItMatters:
+      'If stock numbers are outdated, buyers order items that are already sold out, causing cancellations and lost trust.',
+    howItWorks: [
+      'Sellers update stock either live from their warehouse software (API) or by uploading a CSV spreadsheet.',
+      'The validator checks every row and highlights exact line errors before saving.',
+      'When a buyer starts checkout, those units are reserved for 10 minutes so two buyers cannot buy the last unit.',
+    ],
+    includes: [
+      'Live inventory sync endpoint with duplicate-safe keys',
+      'CSV / Excel bulk stock uploader with row error report',
+      'Temporary checkout stock hold & auto-release timer',
+      'Seller low-stock dashboard indicator',
+    ],
+    whoUsesIt: ['Sellers', 'System'],
     example:
       'Example: A warehouse sells 200 boxes offline and uploads a quick CSV; the website updates stock in 2 seconds.',
     tools: ['REST API', 'CSV Parser', 'Redis Locks'],
@@ -171,7 +227,21 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'supply',
     title: 'Bulk Prices & Delivery Time',
     summary:
-      'Let sellers set minimum order sizes, bulk discounts, and how fast they can ship.',
+      'Allow sellers to set minimum order quantities, volume discount brackets, shipping fees, and daily dispatch cutoff times.',
+    whyItMatters:
+      'Wholesale buyers buy in different quantities and need exact unit prices and delivery dates before placing an order.',
+    howItWorks: [
+      'Sellers define price tiers (e.g. 1–49 boxes = $20, 50–199 = $18, 200+ = $16).',
+      'Sellers set same-day dispatch cutoff times (e.g. order before 2 PM for today’s truck) and holidays.',
+      'When a buyer changes quantity, the exact unit price, tax, shipping, and delivery date recalculate instantly.',
+    ],
+    includes: [
+      'Tiered volume pricing rules editor',
+      'Minimum order quantity (MOQ) checks',
+      'Delivery calendar & daily cutoff time calculator',
+      'Live price simulator preview for sellers',
+    ],
+    whoUsesIt: ['Sellers', 'Buyers'],
     example:
       'Example: Order 10 boxes for $20 each, or 100+ boxes for $16 each with same-day dispatch before 2 PM.',
     tools: ['Pricing Rules', 'Timezones', 'Unit Tests'],
@@ -199,9 +269,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'demand',
     title: 'Smart Search & Filters',
     summary:
-      'Fast search that shows nearby sellers first, sorted by stock, price, and delivery speed.',
+      'Build fast, location-aware search where buyers find available stock nearby and compare sellers side by side.',
+    whyItMatters:
+      'Buyers leave quickly if search is slow or shows out-of-stock products from warehouses too far away.',
+    howItWorks: [
+      'Buyer types a product name (even with small typos) and shares their delivery city or postal code.',
+      'Search ranks nearby sellers who have enough stock right now, showing total price and estimated delivery date.',
+      'Buyer uses filters (price range, delivery speed, verified rating) and compares up to 3 sellers side by side.',
+    ],
+    includes: [
+      'Typo-tolerant search bar with instant suggestions',
+      'Geo-distance sorting & delivery time badges',
+      'Stock, price, and seller rating filters',
+      'Side-by-side seller comparison drawer',
+    ],
+    whoUsesIt: ['Buyers'],
     example:
-      'Example: A buyer searches "steel pipes" and filters for "In stock today" within 30 km.',
+      'Example: A buyer searches "steel pipes" and filters for "In stock today" within 30 km to see top 3 sellers.',
     tools: ['Search Index', 'Geo Distance', 'Filters UI'],
     riskTip:
       'Handle typos and partial words so buyers still find items when they misspell a name.',
@@ -227,9 +311,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'demand',
     title: 'Request a Quote (RFQ)',
     summary:
-      'Simple form for buyers to ask sellers for custom prices, delivery dates, and repeat orders.',
+      'Give buyers a quick form to ask multiple sellers for custom prices, delivery schedules, or recurring weekly orders.',
+    whyItMatters:
+      'Large or repeat orders often need custom pricing—and logging unmet requests reveals exactly what new supply to add.',
+    howItWorks: [
+      'Buyer picks items, quantities, target budget, and desired delivery dates in a short quote form.',
+      'Optional company spending limits route high-value requests to a manager for 1-click approval.',
+      'Matching sellers receive the request and send back binding quotes; missing searches are logged as demand gaps.',
+    ],
+    includes: [
+      'Multi-item Quote Request (RFQ) builder',
+      'Manager budget approval workflow',
+      'Seller quote reply inbox',
+      'Unmet demand log for marketplace growth',
+    ],
+    whoUsesIt: ['Buyers', 'Sellers', 'Ops Team'],
     example:
-      'Example: A buyer asks for 500 units every Monday for 3 months and receives offers from 4 sellers.',
+      'Example: A buyer asks for 500 units every Monday for 3 months and receives competing offers from 4 verified sellers.',
     tools: ['Quote Builder', 'Approval Flow', 'Demand Log'],
     riskTip:
       'Keep the form short—too many required boxes make buyers drop off before sending.',
@@ -255,7 +353,21 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'demand',
     title: 'Back-in-Stock Alerts',
     summary:
-      'Send instant alerts when out-of-stock items return or prices drop to a buyer target.',
+      'Let buyers save watchlists and receive instant alerts when out-of-stock items return or prices drop below their target.',
+    whyItMatters:
+      'When supply is tight, buyers who get notified first convert immediately instead of buying from competitors.',
+    howItWorks: [
+      'Buyer clicks "Notify me" on an out-of-stock product or sets a target price threshold.',
+      'When a seller updates stock or lowers a price, the event queue triggers matching alerts within seconds.',
+      'The email or in-app alert includes a direct "Reserve now" button to lock stock in one click.',
+    ],
+    includes: [
+      'Saved watchlists & price-target rules',
+      'Background notification queue & spam-grouping',
+      'Email, in-app, and webhook alert delivery',
+      'One-click reserve link inside each alert',
+    ],
+    whoUsesIt: ['Buyers'],
     example:
       'Example: A buyer sets an alert for "Packaging Boxes under $1.20" and gets an email the moment stock arrives.',
     tools: ['Event Queue', 'Email / Push', 'Webhooks'],
@@ -283,7 +395,21 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'matching',
     title: 'Auto-Match Buyers & Sellers',
     summary:
-      'Automatically match buyer requests with the best sellers based on distance, price, and stock.',
+      'Automatically connect buyer demand with the best combination of sellers based on total price, distance, stock, and on-time score.',
+    whyItMatters:
+      'This is the heart of a Demand & Supply platform—filling big orders fast even when no single warehouse has all the stock.',
+    howItWorks: [
+      'The matching engine scores every eligible seller by landed cost, distance, delivery time, and reliability.',
+      'If one seller only has 70% of the requested quantity, the engine automatically splits the remaining 30% to the next best nearby seller.',
+      'The buyer sees a clear breakdown explaining why each seller was chosen before confirming.',
+    ],
+    includes: [
+      'Weighted supply-demand scoring algorithm',
+      'Automatic multi-seller split-order planner',
+      'Explainable match summary ("Lowest cost", "Nearest")',
+      'Fallback manual selection if buyer prefers another seller',
+    ],
+    whoUsesIt: ['Buyers', 'Sellers', 'System'],
     example:
       'Example: Buyer needs 1,000 units; Seller A has 700 nearby and Seller B fills the last 300 automatically.',
     tools: ['Matching Rules', 'Scoring Engine', 'Split Orders'],
@@ -311,9 +437,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'matching',
     title: 'Safe Payments & Tracking',
     summary:
-      'Hold payments safely until delivery, create invoices automatically, and track shipments.',
+      'Hold buyer payments safely in escrow until delivery is confirmed, generate invoices automatically, and track shipments live.',
+    whyItMatters:
+      'Both sides feel safe trading online when buyers know money is held until delivery and sellers know funds are already secured.',
+    howItWorks: [
+      'Buyer pays once at checkout; funds are held safely in an escrow account and PDF purchase orders are generated.',
+      'Seller dispatches the shipment and carrier tracking updates appear live on the order timeline.',
+      'Once delivery proof is confirmed, funds release automatically to the seller’s bank account.',
+    ],
+    includes: [
+      'Escrow payment checkout & payout ledger',
+      'Automatic PDF invoices & purchase orders',
+      'Live shipment tracking & delivery confirmation',
+      'Dispute & refund resolution workflow',
+    ],
+    whoUsesIt: ['Buyers', 'Sellers', 'Finance'],
     example:
-      'Example: Buyer pays once, money stays safe until delivery is confirmed, then the seller gets paid.',
+      'Example: Buyer pays once, money stays safe until delivery is confirmed, then the seller gets paid automatically.',
     tools: ['Stripe / Escrow', 'PDF Invoices', 'Tracking API'],
     riskTip:
       'Make payment steps idempotent so a double-click never charges a buyer twice.',
@@ -339,9 +479,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'intelligence',
     title: 'Demand Map & Predictions',
     summary:
-      'Visual map showing where demand is high and stock is low, plus early restock warnings.',
+      'Show regional heatmaps of supply shortages vs. high buyer demand, predict upcoming surges, and grade seller on-time reliability.',
+    whyItMatters:
+      'Instead of reacting after items run out, sellers get early restock warnings and ops teams know where to recruit new suppliers.',
+    howItWorks: [
+      'Analytics combines past orders, open quotes, and unmet searches by city and product category.',
+      'A regional map highlights where demand is outpacing stock so nearby sellers can restock ahead of time.',
+      'Each seller gets an automated reliability score based on on-time delivery and order fill rate.',
+    ],
+    includes: [
+      'City-by-city demand vs. supply deficit heatmap',
+      'Weekly demand forecast & restock alerts for sellers',
+      'Seller on-time delivery & fill-rate scorecard',
+      'Ops team supply-gap report export',
+    ],
+    whoUsesIt: ['Sellers', 'Ops Team', 'Admins'],
     example:
-      'Example: Map turns orange in City X when orders spike 40%, nudging nearby sellers to restock early.',
+      'Example: Map turns orange in City X when orders spike 40%, nudging nearby sellers to restock 200 extra units early.',
     tools: ['Time Series', 'Heatmap UI', 'Analytics DB'],
     riskTip:
       'Keep charts simple—highlight clear actions ("Restock 200 units") instead of raw data dumps.',
@@ -367,9 +521,23 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
     phaseId: 'intelligence',
     title: 'Speed Test & Public Launch',
     summary:
-      'Final safety checks, heavy traffic testing, error alerts, and full public website launch.',
+      'Harden the whole website with 5x traffic load tests, real-time error alerts, security checks, and a zero-downtime public launch.',
+    whyItMatters:
+      'Launch day brings heavy traffic spikes—testing 5x normal load beforehand ensures checkout and search never go down.',
+    howItWorks: [
+      'Automated stress scripts simulate thousands of concurrent buyers searching and placing orders at once.',
+      'Live monitoring dashboards track page speed, API errors, and payment health with instant alerts.',
+      'Zero-downtime deployment switches public traffic onto the production site with an instant rollback plan.',
+    ],
+    includes: [
+      '5x peak traffic load & stress test suite',
+      'Real-time error tracking & uptime alerts',
+      'Global CDN caching for fast page loads',
+      'Launch checklist & 1-click rollback plan',
+    ],
+    whoUsesIt: ['Launch Team', 'All Users'],
     example:
-      'Example: Simulate 5x normal buyer traffic before launch day to confirm zero slowdowns or crashes.',
+      'Example: Simulate 5x normal buyer traffic before launch day to confirm zero slowdowns or checkout errors.',
     tools: ['Load Testing', 'Monitoring', 'CDN / Cloud'],
     riskTip:
       'Always keep a quick rollback plan ready in case a launch change causes an issue.',

@@ -14,6 +14,13 @@ import {
   resolveMilestones,
 } from '../utils/roadmapMetrics';
 import {
+  buildGuideNarrationText,
+  buildMilestoneNarrationText,
+  isSpeechSupported,
+  speakText,
+  stopSpeaking,
+} from '../utils/speech';
+import {
   clearPersistedProgress,
   EMPTY_PROGRESS_STATE,
   loadPersistedProgress,
@@ -21,6 +28,7 @@ import {
 } from '../utils/storage';
 
 const TOUR_INTERVAL_MS = 3500;
+const VOICE_ADVANCE_PAUSE_MS = 900;
 
 export function useRoadmapState() {
   const [progress, setProgress] = useState<PersistedProgressState>(() =>
@@ -33,6 +41,9 @@ export function useRoadmapState() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [tourPlaying, setTourPlaying] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(() => isSpeechSupported());
+  const [isSpeaking, setIsSpeaking] = useState(false);
 
   useEffect(() => {
     savePersistedProgress(progress);
@@ -80,14 +91,32 @@ export function useRoadmapState() {
     [milestones],
   );
 
+  const stopAudio = useCallback(() => {
+    stopSpeaking();
+    setIsSpeaking(false);
+  }, []);
+
   const stopTour = useCallback(() => {
     setTourPlaying(false);
+    stopAudio();
+  }, [stopAudio]);
+
+  const toggleVoice = useCallback(() => {
+    setVoiceEnabled((prev) => {
+      const next = !prev;
+      if (!next) {
+        stopSpeaking();
+        setIsSpeaking(false);
+      }
+      return next;
+    });
   }, []);
 
   const toggleTour = useCallback(() => {
     const pool = filteredMilestones.length > 0 ? filteredMilestones : milestones;
     if (tourPlaying) {
       setTourPlaying(false);
+      stopAudio();
       return;
     }
 
@@ -98,26 +127,106 @@ export function useRoadmapState() {
       if (first) setSelectedMilestoneId(first.id);
     }
     setTourPlaying(true);
-  }, [filteredMilestones, milestones, selectedMilestoneId, tourPlaying]);
+  }, [filteredMilestones, milestones, selectedMilestoneId, stopAudio, tourPlaying]);
+
+  const speakMilestone = useCallback(
+    (milestone: ResolvedMilestone) => {
+      if (isSpeaking) {
+        stopAudio();
+        return;
+      }
+      const stepNumber = milestones.findIndex((m) => m.id === milestone.id) + 1;
+      const text = buildMilestoneNarrationText(
+        milestone,
+        stepNumber,
+        milestones.length,
+      );
+      setIsSpeaking(true);
+      speakText(text, {
+        onEnd: () => {
+          setIsSpeaking(false);
+        },
+        onError: () => {
+          setIsSpeaking(false);
+        },
+      });
+    },
+    [isSpeaking, milestones, stopAudio],
+  );
+
+  const speakGuide = useCallback(() => {
+    if (isSpeaking) {
+      stopAudio();
+      return;
+    }
+    setIsSpeaking(true);
+    speakText(buildGuideNarrationText(), {
+      onEnd: () => {
+        setIsSpeaking(false);
+      },
+      onError: () => {
+        setIsSpeaking(false);
+      },
+    });
+  }, [isSpeaking, stopAudio]);
 
   useEffect(() => {
     if (!tourPlaying) return;
     const pool = filteredMilestones.length > 0 ? filteredMilestones : milestones;
     const currentIdx = pool.findIndex((m) => m.id === selectedMilestoneId);
-    const nextItem = currentIdx === -1 ? pool[0] : pool[currentIdx + 1];
+    const currentItem = currentIdx === -1 ? pool[0] : pool[currentIdx];
+    const nextItem = currentIdx === -1 ? pool[1] : pool[currentIdx + 1];
 
-    const timer = window.setTimeout(() => {
-      if (!nextItem) {
-        setTourPlaying(false);
-        return;
-      }
-      setSelectedMilestoneId(nextItem.id);
-    }, TOUR_INTERVAL_MS);
+    let timerId: number | null = null;
+    let cancelSpeech: (() => void) | null = null;
+
+    const scheduleAdvance = (delayMs: number) => {
+      timerId = window.setTimeout(() => {
+        if (!nextItem) {
+          setTourPlaying(false);
+          setIsSpeaking(false);
+          return;
+        }
+        setSelectedMilestoneId(nextItem.id);
+      }, delayMs);
+    };
+
+    if (voiceEnabled && isSpeechSupported() && currentItem) {
+      const stepNumber = milestones.findIndex((m) => m.id === currentItem.id) + 1;
+      const text = buildMilestoneNarrationText(
+        currentItem,
+        stepNumber,
+        milestones.length,
+      );
+      setIsSpeaking(true);
+      cancelSpeech = speakText(text, {
+        onEnd: () => {
+          setIsSpeaking(false);
+          scheduleAdvance(VOICE_ADVANCE_PAUSE_MS);
+        },
+        onError: () => {
+          setIsSpeaking(false);
+          scheduleAdvance(TOUR_INTERVAL_MS);
+        },
+      });
+    } else {
+      scheduleAdvance(TOUR_INTERVAL_MS);
+    }
 
     return () => {
-      window.clearTimeout(timer);
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+      cancelSpeech?.();
+      setIsSpeaking(false);
     };
-  }, [filteredMilestones, milestones, selectedMilestoneId, tourPlaying]);
+  }, [
+    filteredMilestones,
+    milestones,
+    selectedMilestoneId,
+    tourPlaying,
+    voiceEnabled,
+  ]);
 
   const updateMilestoneStatus = useCallback(
     (milestoneId: string, status: MilestoneStatus) => {
@@ -263,6 +372,15 @@ export function useRoadmapState() {
     tourPlaying,
     toggleTour,
     stopTour,
+    guideOpen,
+    setGuideOpen,
+    voiceEnabled,
+    toggleVoice,
+    isSpeaking,
+    speechSupported: isSpeechSupported(),
+    speakMilestone,
+    speakGuide,
+    stopAudio,
     overallCompletion,
     phaseSummaries,
     marketplaceImpact,

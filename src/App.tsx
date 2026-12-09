@@ -5,6 +5,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { ImpactStatsCard } from './components/ImpactStatsCard';
 import { MilestoneInspector } from './components/MilestoneInspector';
 import { RoadmapCanvas } from './components/RoadmapCanvas';
+import { RoadmapGuidePanel } from './components/RoadmapGuidePanel';
 import { RoadmapSidebar } from './components/RoadmapSidebar';
 import type { RoadmapScene } from './engine/RoadmapScene';
 import { useRoadmapState } from './hooks/useRoadmapState';
@@ -31,6 +32,15 @@ function RoadmapAppContent() {
     tourPlaying,
     toggleTour,
     stopTour,
+    guideOpen,
+    setGuideOpen,
+    voiceEnabled,
+    toggleVoice,
+    isSpeaking,
+    speechSupported,
+    speakMilestone,
+    speakGuide,
+    stopAudio,
     overallCompletion,
     phaseSummaries,
     marketplaceImpact,
@@ -46,10 +56,30 @@ function RoadmapAppContent() {
   const handleSelectMilestone = useCallback(
     (id: string | null) => {
       stopTour();
+      stopAudio();
+      if (id !== null) {
+        setGuideOpen(false);
+      }
       setSelectedMilestoneId(id);
     },
-    [setSelectedMilestoneId, stopTour],
+    [setGuideOpen, setSelectedMilestoneId, stopAudio, stopTour],
   );
+
+  const handleToggleTour = useCallback(() => {
+    setGuideOpen(false);
+    toggleTour();
+  }, [setGuideOpen, toggleTour]);
+
+  const handleToggleGuide = useCallback(() => {
+    if (guideOpen && !selectedMilestoneId) {
+      setGuideOpen(false);
+      return;
+    }
+    stopTour();
+    setSelectedMilestoneId(null);
+    setGuideOpen(true);
+    sceneRef.current?.flyToOverview();
+  }, [guideOpen, selectedMilestoneId, setGuideOpen, setSelectedMilestoneId, stopTour]);
 
   const handleOverview = useCallback(() => {
     stopTour();
@@ -72,9 +102,11 @@ function RoadmapAppContent() {
 
       if (event.key === 'ArrowRight') {
         event.preventDefault();
+        setGuideOpen(false);
         stepMilestone(1);
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
+        setGuideOpen(false);
         stepMilestone(-1);
       } else if (event.key === 'Escape') {
         handleOverview();
@@ -85,17 +117,22 @@ function RoadmapAppContent() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleOverview, stepMilestone]);
+  }, [handleOverview, setGuideOpen, stepMilestone]);
 
   return (
     <div className="app-shell">
       <HeaderBar
         sidebarOpen={sidebarOpen}
         tourPlaying={tourPlaying}
+        guideOpen={guideOpen && !selectedMilestone}
+        voiceEnabled={voiceEnabled}
+        speechSupported={speechSupported}
         onToggleSidebar={() => {
           setSidebarOpen((prev) => !prev);
         }}
-        onToggleTour={toggleTour}
+        onToggleTour={handleToggleTour}
+        onToggleGuide={handleToggleGuide}
+        onToggleVoice={toggleVoice}
         onOverviewClick={handleOverview}
         onResetProgress={resetProgress}
         completion={overallCompletion}
@@ -131,14 +168,38 @@ function RoadmapAppContent() {
 
           <ImpactStatsCard stats={marketplaceImpact} />
 
+          <RoadmapGuidePanel
+            open={guideOpen && !selectedMilestone}
+            phaseSummaries={phaseSummaries}
+            milestones={milestones}
+            speechSupported={speechSupported}
+            isSpeaking={isSpeaking}
+            onClose={() => {
+              stopAudio();
+              setGuideOpen(false);
+            }}
+            onStartTour={handleToggleTour}
+            onSpeakGuide={speakGuide}
+            onSelectMilestone={(id) => {
+              handleSelectMilestone(id);
+            }}
+          />
+
           <MilestoneInspector
             milestone={selectedMilestone}
             allMilestones={milestones}
             tourPlaying={tourPlaying}
+            speechSupported={speechSupported}
+            isSpeaking={isSpeaking}
             onClose={() => {
               handleSelectMilestone(null);
             }}
-            onStep={stepMilestone}
+            onStep={(dir) => {
+              stopAudio();
+              setGuideOpen(false);
+              stepMilestone(dir);
+            }}
+            onSpeakMilestone={speakMilestone}
             onSelectMilestone={(id) => {
               handleSelectMilestone(id);
             }}
@@ -154,7 +215,7 @@ function RoadmapAppContent() {
             selectedMilestoneId={selectedMilestoneId}
             visibleMilestoneIds={visibleMilestoneIds}
             tourPlaying={tourPlaying}
-            onToggleTour={toggleTour}
+            onToggleTour={handleToggleTour}
             onSelectMilestone={(id) => {
               handleSelectMilestone(id);
             }}

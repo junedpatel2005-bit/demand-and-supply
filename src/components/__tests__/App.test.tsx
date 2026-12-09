@@ -30,17 +30,25 @@ describe('Demand & Supply 3D Roadmap App', () => {
     vi.useRealTimers();
   });
 
-  it('renders header, readiness preview, and allows selecting/updating a step', () => {
+  it('renders guide by default, readiness preview, and full step details when selected', () => {
     render(<App />);
 
-    expect(screen.getByText(/Demand & Supply/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Demand & Supply', level: 1 }),
+    ).toBeInTheDocument();
     expect(screen.getByText('3 of 12 done')).toBeInTheDocument();
     expect(screen.getByText('Sign-Up Open')).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('How this 3D roadmap works'),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Pick M-04'));
 
     const inspector = screen.getByLabelText('Details for Live Stock Updates');
     expect(inspector).toBeInTheDocument();
+    expect(within(inspector).getByText('Why this step matters')).toBeInTheDocument();
+    expect(within(inspector).getByText('How it works')).toBeInTheDocument();
+    expect(within(inspector).getByText('What is included')).toBeInTheDocument();
     expect(within(inspector).getByText('Watch out for')).toBeInTheDocument();
 
     fireEvent.click(within(inspector).getByRole('button', { name: 'Done' }));

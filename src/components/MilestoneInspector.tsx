@@ -5,12 +5,17 @@ import {
   ChevronRight,
   Circle,
   GitBranch,
+  Layers,
   Lightbulb,
+  ListOrdered,
   Plus,
   StickyNote,
   Target,
   Trash2,
+  UserCheck,
   Users,
+  Volume2,
+  VolumeX,
   Wrench,
   X,
 } from 'lucide-react';
@@ -23,8 +28,11 @@ interface MilestoneInspectorProps {
   readonly milestone: ResolvedMilestone | null;
   readonly allMilestones: readonly ResolvedMilestone[];
   readonly tourPlaying: boolean;
+  readonly speechSupported: boolean;
+  readonly isSpeaking: boolean;
   readonly onClose: () => void;
   readonly onStep: (direction: -1 | 1) => void;
+  readonly onSpeakMilestone: (milestone: ResolvedMilestone) => void;
   readonly onSelectMilestone: (milestoneId: string) => void;
   readonly onStatusChange: (milestoneId: string, status: MilestoneStatus) => void;
   readonly onToggleDeliverable: (
@@ -48,8 +56,11 @@ export function MilestoneInspector({
   milestone,
   allMilestones,
   tourPlaying,
+  speechSupported,
+  isSpeaking,
   onClose,
   onStep,
+  onSpeakMilestone,
   onSelectMilestone,
   onStatusChange,
   onToggleDeliverable,
@@ -91,6 +102,23 @@ export function MilestoneInspector({
         </div>
 
         <div className="inspector-nav">
+          {speechSupported && (
+            <button
+              type="button"
+              className={`icon-btn ${isSpeaking ? 'btn-tour-active' : ''}`}
+              onClick={() => {
+                onSpeakMilestone(milestone);
+              }}
+              aria-label={isSpeaking ? 'Stop reading step' : 'Listen to this step'}
+              title={isSpeaking ? 'Stop voice' : 'Listen to this step'}
+            >
+              {isSpeaking ? (
+                <VolumeX size={16} strokeWidth={1.5} />
+              ) : (
+                <Volume2 size={16} strokeWidth={1.5} />
+              )}
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"
@@ -137,6 +165,33 @@ export function MilestoneInspector({
         <h2 className="inspector-title">{milestone.title}</h2>
         <p className="inspector-summary">{milestone.summary}</p>
 
+        <div className="why-box">
+          <span className="why-label">Why this step matters</span>
+          <p>{milestone.whyItMatters}</p>
+        </div>
+
+        <section className="inspector-section">
+          <h3 className="section-heading">
+            <ListOrdered size={16} strokeWidth={1.5} /> How it works
+          </h3>
+          <ol className="how-list">
+            {milestone.howItWorks.map((stepText) => (
+              <li key={stepText}>{stepText}</li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="inspector-section">
+          <h3 className="section-heading">
+            <Layers size={16} strokeWidth={1.5} /> What is included
+          </h3>
+          <ul className="includes-list">
+            {milestone.includes.map((part) => (
+              <li key={part}>{part}</li>
+            ))}
+          </ul>
+        </section>
+
         <div className="example-box">
           <Lightbulb size={16} strokeWidth={1.5} className="callout-icon" />
           <p>{milestone.example}</p>
@@ -154,6 +209,19 @@ export function MilestoneInspector({
             <span className="meta-value">{milestone.ownerTeam}</span>
           </div>
         </div>
+
+        <section className="inspector-section">
+          <h3 className="section-heading">
+            <UserCheck size={16} strokeWidth={1.5} /> Who uses it
+          </h3>
+          <div className="tools-row">
+            {milestone.whoUsesIt.map((role) => (
+              <span key={role} className="tool-tag">
+                {role}
+              </span>
+            ))}
+          </div>
+        </section>
 
         <section className="inspector-section">
           <h3 className="section-heading">Status</h3>
