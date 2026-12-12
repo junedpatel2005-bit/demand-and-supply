@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum MarketSide {
+  DEMAND
+  SUPPLY
+}
+
+enum Pillar {
+  GOODS
+  SERVICE
+  JOB
+  INFO
+}
+
+enum ItemCondition {
+  NEW
+  OLD
+  EXCHANGE
+  NA
+}
+
+enum UsageFrequency {
+  ONE_TIME
+  DAILY
+  WEEKLY
+  YEARLY
+}
+
+enum SkillLevel {
+  SKILLED
+  UNSKILLED
+  NA
+}
+
+enum ListingStatus {
+  ACTIVE
+  FULFILLED
+  PAUSED
+  REJECTED
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  phone        String         @unique
+  email        String?        @unique
+  passwordHash String
+  role         Role           @default(USER)
+  locality     String?
+  businessName String?
+  isVerified   Boolean        @default(false)
+  listings     Listing[]
+  inquiries    Inquiry[]
+  savedItems   SavedListing[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  pillar      Pillar
+  description String?
+  parentId    String?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+  listings    Listing[]
+  sortOrder   Int        @default(0)
+
+  @@index([pillar])
+}
+
+model Listing {
+  id           String         @id @default(cuid())
+  title        String
+  slug         String         @unique
+  description  String
+  side         MarketSide
+  pillar       Pillar
+  condition    ItemCondition  @default(NA)
+  frequency    UsageFrequency @default(ONE_TIME)
+  skillLevel   SkillLevel     @default(NA)
+  isOffer      Boolean        @default(false)
+  isNewArrival Boolean        @default(false)
+  price        Int?
+  priceUnit    String?
+  locality     String         @default("Station Road, Palej")
+  contactPhone String
+  status       ListingStatus  @default(ACTIVE)
+  views        Int            @default(0)
+  userId       String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId   String
+  category     Category       @relation(fields: [categoryId], references: [id])
+  images       ListingImage[]
+  inquiries    Inquiry[]
+  savedBy      SavedListing[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([side, pillar, status])
+  @@index([categoryId])
+  @@index([createdAt])
+}
+
+model ListingImage {
+  id        String  @id @default(cuid())
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+  listingId String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model Inquiry {
+  id          String   @id @default(cuid())
+  message     String
+  senderName  String
+  senderPhone String
+  status      String   @default("NEW")
+  listingId   String
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  senderId    String?
+  sender      User?    @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([listingId])
+}
+
+model SavedListing {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, listingId])
+}
