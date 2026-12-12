@@ -1,8 +1,14 @@
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import PostAdForm from "./PostAdForm";
 import { prisma } from "@/lib/prisma";
-import { createListing } from "@/lib/actions";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "Post a free ad | My Palej",
+};
 
 export default async function PostAdPage(props: {
   searchParams: Promise<{ error?: string }>;
@@ -11,205 +17,60 @@ export default async function PostAdPage(props: {
   const { error } = await props.searchParams;
 
   const categories = await prisma.category.findMany({
-    include: { children: true },
     where: { parentId: null },
     orderBy: { sortOrder: "asc" },
+    include: {
+      children: { orderBy: { sortOrder: "asc" } },
+    },
   });
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-12">
-      <div className="mb-10 text-center">
-        <h1 className="text-4xl font-black text-zinc-900">Post Free Ad</h1>
-        <p className="mt-2 text-zinc-500">
-          Reach the local Palej community in minutes. Posting as{" "}
-          <span className="font-bold text-zinc-700">{user.name}</span>.
-        </p>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-ink-soft/40">
+        <Link href="/" className="hover:text-forest">
+          Home
+        </Link>
+        <span>/</span>
+        <span className="text-forest">Post an ad</span>
       </div>
 
+      <header className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.24em] text-forest">
+            <Plus className="h-3.5 w-3.5" /> Free forever
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-semibold text-ink sm:text-4xl">
+            Post to all of Palej
+          </h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            A few details and your ad is live — buy, sell, hire or ask.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-ink/5 bg-paper px-4 py-3 text-right shadow-card">
+          <p className="text-[10px] font-black uppercase tracking-wider text-ink-soft/50">
+            Posting as
+          </p>
+          <p className="font-display text-lg font-semibold leading-tight text-ink">{user.name}</p>
+          <p className="text-[11px] font-semibold text-forest">+91 {user.phone}</p>
+        </div>
+      </header>
+
       {error && (
-        <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
+        <div className="mt-5 rounded-2xl border border-rust/20 bg-rust-soft px-4 py-3 text-sm font-semibold text-rust">
           {error}
-        </p>
+        </div>
       )}
 
-      <form action={createListing} className="flex flex-col gap-8 rounded-3xl bg-white p-8 shadow-sm md:p-12">
-        {/* Section 1: Basic Info */}
-        <div>
-          <h2 className="mb-6 text-xl font-bold text-zinc-800">1. Basic Information</h2>
-          <div className="grid gap-6">
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-bold text-zinc-600">I am...</label>
-              <div className="grid grid-cols-2 gap-4">
-                <label className="flex cursor-pointer items-center justify-center rounded-xl border-2 border-zinc-100 p-4 font-bold text-zinc-600 transition-colors has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-600">
-                  <input type="radio" name="side" value="SUPPLY" defaultChecked className="sr-only" />
-                  Offering / Selling
-                </label>
-                <label className="flex cursor-pointer items-center justify-center rounded-xl border-2 border-zinc-100 p-4 font-bold text-zinc-600 transition-colors has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-600">
-                  <input type="radio" name="side" value="DEMAND" className="sr-only" />
-                  Looking for / Demand
-                </label>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor="title" className="text-sm font-bold text-zinc-600">Ad Title</label>
-              <input
-                id="title"
-                name="title"
-                required
-                minLength={3}
-                placeholder="e.g. Second hand Fridge for Sale"
-                className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor="categoryId" className="text-sm font-bold text-zinc-600">Category</label>
-              <select
-                id="categoryId"
-                name="categoryId"
-                required
-                className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none focus:border-blue-400"
-              >
-                {categories.map((root) => (
-                  <optgroup key={root.id} label={root.name}>
-                    {(root.children.length > 0 ? root.children : [root]).map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <hr className="border-zinc-100" />
-
-        {/* Section 2: Details */}
-        <div>
-          <h2 className="mb-6 text-xl font-bold text-zinc-800">2. Item Details</h2>
-          <div className="grid gap-6">
-             <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-2">
-                  <label htmlFor="condition" className="text-sm font-bold text-zinc-600">Condition</label>
-                  <select id="condition" name="condition" className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none">
-                    <option value="NEW">New</option>
-                    <option value="OLD">Old / Used</option>
-                    <option value="EXCHANGE">Exchange</option>
-                    <option value="NA">Not Applicable</option>
-                  </select>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <label htmlFor="frequency" className="text-sm font-bold text-zinc-600">Frequency</label>
-                  <select id="frequency" name="frequency" className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none">
-                    <option value="ONE_TIME">One Time</option>
-                    <option value="DAILY">Daily</option>
-                    <option value="WEEKLY">Weekly</option>
-                    <option value="YEARLY">Yearly</option>
-                  </select>
-                </div>
-             </div>
-
-             <div className="flex flex-col gap-2">
-              <label htmlFor="skillLevel" className="text-sm font-bold text-zinc-600">
-                Skill Level <span className="font-normal text-zinc-400">(for services &amp; jobs)</span>
-              </label>
-              <select id="skillLevel" name="skillLevel" className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none">
-                <option value="NA">Not Applicable</option>
-                <option value="SKILLED">Skilled</option>
-                <option value="UNSKILLED">Unskilled</option>
-              </select>
-            </div>
-
-             <div className="flex flex-col gap-2">
-              <label htmlFor="description" className="text-sm font-bold text-zinc-600">Description</label>
-              <textarea
-                id="description"
-                name="description"
-                required
-                minLength={10}
-                rows={4}
-                placeholder="Describe your item or requirement in detail..."
-                className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-              ></textarea>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-               <div className="flex flex-col gap-2">
-                  <label htmlFor="price" className="text-sm font-bold text-zinc-600">Price (₹)</label>
-                  <input
-                    id="price"
-                    name="price"
-                    type="number"
-                    min={0}
-                    step={1}
-                    placeholder="Leave empty for quote"
-                    className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none"
-                  />
-               </div>
-               <div className="flex flex-col gap-2">
-                  <label htmlFor="priceUnit" className="text-sm font-bold text-zinc-600">Price Unit</label>
-                  <input
-                    id="priceUnit"
-                    name="priceUnit"
-                    placeholder="e.g. piece, month"
-                    className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none"
-                  />
-               </div>
-            </div>
-
-            <label className="flex items-center gap-2 cursor-pointer">
-               <input type="checkbox" name="isOffer" className="h-5 w-5 rounded border-zinc-300 text-blue-600 focus:ring-blue-500" />
-               <span className="text-sm font-bold text-zinc-700">Mark as Special Offer</span>
-            </label>
-          </div>
-        </div>
-
-        <hr className="border-zinc-100" />
-
-        {/* Section 3: Contact */}
-        <div>
-          <h2 className="mb-6 text-xl font-bold text-zinc-800">3. Locality &amp; Contact</h2>
-          <div className="grid gap-6">
-             <div className="flex flex-col gap-2">
-                <label htmlFor="locality" className="text-sm font-bold text-zinc-600">Locality in Palej</label>
-                <input
-                  id="locality"
-                  name="locality"
-                  required
-                  defaultValue={user.locality ?? ""}
-                  placeholder="e.g. Station Road, GIDC Phase 2"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 outline-none"
-                />
-             </div>
-             <div className="flex flex-col gap-2">
-                <label htmlFor="contactPhone" className="text-sm font-bold text-zinc-600">WhatsApp / Phone Number</label>
-                <div className="flex">
-                  <span className="flex items-center rounded-l-xl border border-r-0 border-zinc-200 bg-zinc-100 px-4 text-zinc-500 font-bold">+91</span>
-                  <input
-                    id="contactPhone"
-                    name="contactPhone"
-                    required
-                    maxLength={10}
-                    inputMode="numeric"
-                    defaultValue={user.phone}
-                    placeholder="98XXXXXXXX"
-                    className="w-full rounded-r-xl border border-zinc-200 bg-zinc-50 p-4 outline-none focus:border-blue-400"
-                  />
-                </div>
-             </div>
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          className="mt-4 rounded-2xl bg-blue-600 py-5 text-xl font-black text-white shadow-lg shadow-blue-200 transition-transform hover:scale-[1.02] active:scale-95"
-        >
-          SUBMIT AD
-        </button>
-      </form>
+      <div className="mt-7">
+        <PostAdForm
+          categories={categories}
+          defaults={{
+            name: user.name,
+            locality: user.locality ?? "",
+            phone: user.phone,
+          }}
+        />
+      </div>
     </div>
   );
 }

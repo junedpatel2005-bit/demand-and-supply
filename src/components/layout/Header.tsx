@@ -1,4 +1,14 @@
-import { Search, Plus, MapPin, Store, LogIn, Wrench, Briefcase, Sparkles } from "lucide-react";
+import {
+  Search,
+  Plus,
+  MapPin,
+  Store,
+  LogIn,
+  Wrench,
+  Briefcase,
+  Sparkles,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { getSessionUser } from "@/lib/session";
 
@@ -59,6 +69,16 @@ export default async function Header() {
             <MapPin className="h-3.5 w-3.5 text-rust" />
             Palej, Bharuch
           </div>
+
+          {user?.role === "ADMIN" && (
+            <Link
+              href="/admin"
+              title="Admin console"
+              className="hidden h-9 w-9 place-items-center rounded-full border border-saffron/40 bg-saffron-soft text-rust transition-colors hover:bg-saffron/40 sm:grid"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </Link>
+          )}
 
           <Link
             href="/post-ad"

@@ -1,15 +1,73 @@
-import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
-import Image from "next/image";
-import { MapPin, Phone, MessageCircle, Tag, Calendar, ShieldCheck, Eye, Send } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { getSessionUser } from "@/lib/session";
+import { notFound } from "next/navigation";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BadgePercent,
+  CalendarDays,
+  CheckCircle2,
+  Eye,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  Wrench,
+} from "lucide-react";
+import ListingCard from "@/components/marketplace/ListingCard";
+import ListingGallery from "@/components/marketplace/ListingGallery";
 import { createInquiry } from "@/lib/actions";
+import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+const conditionLabels: Record<string, string> = {
+  NEW: "Brand new",
+  OLD: "Used / old",
+  EXCHANGE: "Open to exchange",
+  NA: "Not applicable",
+};
+
+const frequencyLabels: Record<string, string> = {
+  ONE_TIME: "One time",
+  DAILY: "Daily",
+  WEEKLY: "Weekly",
+  YEARLY: "Yearly",
+};
+
+const skillLabels: Record<string, string> = {
+  SKILLED: "Skilled",
+  UNSKILLED: "Unskilled",
+  NA: "Not needed",
+};
+
 const fieldClass =
-  "rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
+  "w-full rounded-xl border border-ink/10 bg-cream px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/40 focus:border-forest/40 focus:bg-paper";
+
+function formatDate(date: Date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+export async function generateMetadata(props: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await props.params;
+  const listing = await prisma.listing.findUnique({
+    where: { slug },
+    select: { title: true, description: true },
+  });
+  return listing
+    ? { title: `${listing.title} | My Palej`, description: listing.description.slice(0, 150) }
+    : { title: "Listing | My Palej" };
+}
 
 export default async function ListingDetailPage(props: {
   params: Promise<{ slug: string }>;
@@ -21,7 +79,7 @@ export default async function ListingDetailPage(props: {
   const listing = await prisma.listing.findUnique({
     where: { slug },
     include: {
-      images: true,
+      images: { orderBy: { sortOrder: "asc" } },
       category: true,
       user: {
         select: {
@@ -29,14 +87,13 @@ export default async function ListingDetailPage(props: {
           name: true,
           businessName: true,
           isVerified: true,
+          createdAt: true,
         },
       },
     },
   });
 
-  if (!listing) {
-    notFound();
-  }
+  if (!listing || listing.status === "REJECTED") notFound();
 
   const sessionUser = await getSessionUser();
 
@@ -45,169 +102,230 @@ export default async function ListingDetailPage(props: {
     data: { views: { increment: 1 } },
   });
 
-  const whatsappUrl = `https://wa.me/91${listing.contactPhone}?text=${encodeURIComponent(
+  const similarListings = await prisma.listing.findMany({
+    where: {
+      status: "ACTIVE",
+      categoryId: listing.categoryId,
+      id: { not: listing.id },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 3,
+    include: {
+      images: { orderBy: { sortOrder: "asc" }, take: 1 },
+      category: { select: { name: true } },
+    },
+  });
+
+  const digits = listing.contactPhone.replace(/\D/g, "").slice(-10);
+  const whatsappUrl = `https://wa.me/91${digits}?text=${encodeURIComponent(
     `Hi, I am interested in your listing: ${listing.title} on My Palej.`,
   )}`;
+  const price =
+    listing.price !== null ? `₹${listing.price.toLocaleString("en-IN")}` : "Ask for a quote";
+
+  const detailItems = [
+    { label: "Condition", value: conditionLabels[listing.condition], icon: Tag },
+    { label: "Frequency", value: frequencyLabels[listing.frequency], icon: CalendarDays },
+    ...(listing.skillLevel !== "NA"
+      ? [{ label: "Skill level", value: skillLabels[listing.skillLevel], icon: Wrench }]
+      : []),
+  ];
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        {/* Left Column: Images & Description */}
-        <div className="lg:col-span-2">
-          {/* Image Gallery */}
-          <div className="mb-8 overflow-hidden rounded-3xl bg-zinc-200">
-            {listing.images.length > 0 ? (
-              <div className="relative aspect-video w-full">
-                <Image
-                  src={listing.images[0].url}
-                  alt={listing.title}
-                  fill
-                  className="object-cover"
-                  priority
-                />
-              </div>
-            ) : (
-              <div className="flex aspect-video w-full items-center justify-center text-zinc-400">
-                <Tag className="h-20 w-20" />
-              </div>
-            )}
-          </div>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-ink-soft/40">
+        <Link href="/" className="hover:text-forest">
+          Home
+        </Link>
+        <span>/</span>
+        <Link href="/browse" className="hover:text-forest">
+          Browse
+        </Link>
+        <span>/</span>
+        <Link href={`/browse?category=${listing.category.slug}`} className="hover:text-forest">
+          {listing.category.name}
+        </Link>
+      </div>
 
-          {inquiry === "sent" && (
-            <p className="mb-6 rounded-2xl bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-700">
-              Your inquiry was sent. The seller can now call or message you back.
-            </p>
-          )}
-          {inquiry === "error" && (
-            <p className="mb-6 rounded-2xl bg-red-50 px-5 py-4 text-sm font-semibold text-red-600">
-              {reason || "Could not send your inquiry. Please try again."}
-            </p>
-          )}
+      {inquiry === "sent" && (
+        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-forest/20 bg-sage px-4 py-3 text-sm font-semibold text-forest">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          Your inquiry was sent — the seller can now call or message you back.
+        </div>
+      )}
+      {inquiry === "error" && (
+        <div className="mt-5 rounded-2xl border border-rust/20 bg-rust-soft px-4 py-3 text-sm font-semibold text-rust">
+          {reason || "Could not send your inquiry. Please try again."}
+        </div>
+      )}
 
-          {/* Details Section */}
-          <div className="rounded-3xl bg-white p-6 shadow-sm md:p-10">
-            <div className="mb-6 flex flex-wrap items-center gap-3">
-              <span className={`rounded-full px-4 py-1 text-sm font-bold text-white ${listing.side === "DEMAND" ? "bg-orange-500" : "bg-green-500"}`}>
-                {listing.side === "DEMAND" ? "WANTED / DEMAND" : "FOR SALE / SUPPLY"}
+      <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="min-w-0 space-y-6">
+          <ListingGallery images={listing.images} title={listing.title} />
+
+          <section className="rounded-3xl border border-ink/5 bg-paper p-6 shadow-card sm:p-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cream ${
+                  listing.side === "DEMAND" ? "bg-rust" : "bg-forest"
+                }`}
+              >
+                {listing.side === "DEMAND" ? "Wanted" : "Offering"}
               </span>
-              <span className="rounded-full bg-blue-100 px-4 py-1 text-sm font-bold text-blue-600 uppercase">
+              <Link
+                href={`/browse?category=${listing.category.slug}`}
+                className="rounded-full bg-sage px-3 py-1 text-[10px] font-black uppercase tracking-wider text-forest transition-colors hover:bg-sage-deep"
+              >
                 {listing.category.name}
-              </span>
+              </Link>
               {listing.isOffer && (
-                <span className="rounded-full bg-red-500 px-4 py-1 text-sm font-bold text-white uppercase">
-                  SPECIAL OFFER
+                <span className="inline-flex items-center gap-1 rounded-full bg-saffron px-3 py-1 text-[10px] font-black uppercase tracking-wider text-ink">
+                  <BadgePercent className="h-3 w-3" /> Special offer
+                </span>
+              )}
+              {listing.isNewArrival && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-cream px-3 py-1 text-[10px] font-black uppercase tracking-wider text-forest ring-1 ring-forest/15">
+                  <Sparkles className="h-3 w-3" /> New arrival
+                </span>
+              )}
+              {listing.status === "FULFILLED" && (
+                <span className="rounded-full bg-ink/5 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-ink-soft">
+                  Fulfilled
                 </span>
               )}
             </div>
 
-            <h1 className="mb-4 text-3xl font-extrabold text-zinc-900 md:text-4xl">{listing.title}</h1>
+            <h1 className="mt-4 font-display text-3xl font-semibold leading-tight text-ink sm:text-4xl">
+              {listing.title}
+            </h1>
 
-            <div className="mb-8 flex flex-wrap items-center gap-6 text-zinc-500">
-              <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-blue-500" />
-                <span className="font-medium">{listing.locality}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                <span>Posted on {listing.createdAt.toLocaleDateString()}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Eye className="h-4 w-4" />
-                <span>{listing.views + 1} views</span>
-              </div>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-ink-soft">
+              <span className="flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-rust/70" />
+                {listing.locality}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CalendarDays className="h-3.5 w-3.5 text-ink-soft/40" />
+                Posted {formatDate(listing.createdAt)}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Eye className="h-3.5 w-3.5 text-ink-soft/40" />
+                {listing.views + 1} views
+              </span>
             </div>
 
-            <hr className="mb-8 border-zinc-100" />
-
-            <h2 className="mb-4 text-xl font-bold text-zinc-800">Description</h2>
-            <div className="whitespace-pre-wrap text-lg leading-relaxed text-zinc-600">
-              {listing.description}
+            <div className="mt-6 border-t border-ink/5 pt-6">
+              <h2 className="font-display text-xl font-semibold text-ink">The details</h2>
+              <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-ink-soft">
+                {listing.description}
+              </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
-               <div className="rounded-2xl bg-zinc-50 p-4">
-                  <div className="text-xs font-bold uppercase text-zinc-400">Condition</div>
-                  <div className="mt-1 font-bold text-zinc-700">{listing.condition}</div>
-               </div>
-               <div className="rounded-2xl bg-zinc-50 p-4">
-                  <div className="text-xs font-bold uppercase text-zinc-400">Frequency</div>
-                  <div className="mt-1 font-bold text-zinc-700">{listing.frequency}</div>
-               </div>
-               {listing.skillLevel !== "NA" && (
-                 <div className="rounded-2xl bg-zinc-50 p-4">
-                    <div className="text-xs font-bold uppercase text-zinc-400">Skill Level</div>
-                    <div className="mt-1 font-bold text-zinc-700">{listing.skillLevel}</div>
-                 </div>
-               )}
+            <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {detailItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.label} className="rounded-2xl bg-cream p-4">
+                    <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-ink-soft/50">
+                      <Icon className="h-3 w-3" /> {item.label}
+                    </div>
+                    <p className="mt-1.5 text-sm font-bold text-ink">{item.value}</p>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+
+            {listing.status === "FULFILLED" && (
+              <p className="mt-6 rounded-2xl bg-sage px-4 py-3 text-xs font-semibold text-forest">
+                This listing is marked as fulfilled — it may no longer be available.
+              </p>
+            )}
+            {listing.status === "PAUSED" && (
+              <p className="mt-6 rounded-2xl bg-saffron-soft px-4 py-3 text-xs font-semibold text-rust">
+                This listing is currently paused by the owner.
+              </p>
+            )}
+          </section>
         </div>
 
-        {/* Right Column: Actions & Seller Info */}
-        <div className="flex flex-col gap-6">
-          {/* Price Card */}
-          <div className="rounded-3xl bg-white p-8 shadow-sm">
-            <div className="mb-2 text-sm font-bold uppercase text-zinc-400">Price / Rate</div>
-            <div className="mb-6 flex items-baseline gap-2">
-              <span className="text-4xl font-black text-blue-600">
-                {listing.price !== null ? `₹${listing.price.toLocaleString()}` : "Quote Requested"}
+        <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-3xl border border-ink/5 bg-paper p-6 shadow-card">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-ink-soft/50">
+              Price
+            </p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-2">
+              <span className="font-display text-4xl font-semibold leading-none text-ink">
+                {price}
               </span>
-              {listing.priceUnit && (
-                <span className="text-zinc-500 font-medium">/ {listing.priceUnit}</span>
+              {listing.price !== null && listing.priceUnit && (
+                <span className="text-sm font-semibold text-ink-soft">/ {listing.priceUnit}</span>
               )}
             </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="mt-5 flex flex-col gap-2.5">
               <a
-                href={`tel:+91${listing.contactPhone}`}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-900 py-4 text-lg font-bold text-white transition-transform hover:scale-[1.02] active:scale-95"
+                href={`tel:+91${digits}`}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-forest py-3.5 text-sm font-black text-cream transition-all hover:bg-forest-deep active:scale-[0.99]"
               >
-                <Phone className="h-5 w-5" /> Call Seller
+                <Phone className="h-4 w-4" /> Call the seller
               </a>
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-green-500 py-4 text-lg font-bold text-white transition-transform hover:scale-[1.02] active:scale-95"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-saffron py-3.5 text-sm font-black text-ink transition-all hover:bg-saffron/90 active:scale-[0.99]"
               >
-                <MessageCircle className="h-5 w-5" /> WhatsApp
+                <MessageCircle className="h-4 w-4" /> WhatsApp
               </a>
             </div>
-          </div>
-
-          {/* Seller Card */}
-          <div className="rounded-3xl bg-white p-8 shadow-sm">
-            <div className="mb-6 flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-2xl font-black text-blue-600">
-                {listing.user.name.charAt(0)}
-              </div>
-              <div>
-                <div className="text-sm font-bold text-zinc-400">Listed By</div>
-                <div className="text-xl font-bold text-zinc-800">{listing.user.businessName || listing.user.name}</div>
-                {listing.user.isVerified && (
-                  <div className="mt-1 flex items-center gap-1 text-xs font-bold text-green-600">
-                    <ShieldCheck className="h-3 w-3" /> VERIFIED SELLER
-                  </div>
-                )}
-              </div>
-            </div>
-            <Link
-              href={`/profile/${listing.userId}`}
-              className="block w-full rounded-2xl border-2 border-zinc-100 py-3 text-center font-bold text-zinc-600 hover:bg-zinc-50"
-            >
-              View Shop / Profile
-            </Link>
-          </div>
-
-          {/* Inquiry Card */}
-          <div className="rounded-3xl bg-white p-8 shadow-sm">
-            <h3 className="mb-1 flex items-center gap-2 text-lg font-bold text-zinc-800">
-              <Send className="h-4 w-4 text-blue-600" /> Send an Inquiry
-            </h3>
-            <p className="mb-4 text-xs text-zinc-500">
-              Don&apos;t want to call? Leave your details and the seller will reach out.
+            <p className="mt-3 text-center text-[10px] font-medium text-ink-soft/50">
+              Contact number posted by the seller
             </p>
-            <form action={createInquiry} className="flex flex-col gap-3">
+          </div>
+
+          <div className="rounded-3xl border border-ink/5 bg-paper p-6 shadow-card">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-ink-soft/50">
+              Posted by
+            </p>
+            <Link
+              href={`/profile/${listing.user.id}`}
+              className="group mt-3 flex items-center gap-3"
+            >
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-forest font-display text-lg font-bold text-cream">
+                {listing.user.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-display text-lg font-semibold text-ink transition-colors group-hover:text-forest">
+                  {listing.user.businessName || listing.user.name}
+                </span>
+                <span className="flex items-center gap-1 text-[11px] font-bold text-forest">
+                  {listing.user.isVerified ? (
+                    <>
+                      <ShieldCheck className="h-3.5 w-3.5" /> Verified neighbour
+                    </>
+                  ) : (
+                    "Palej neighbour"
+                  )}
+                </span>
+              </span>
+              <ArrowUpRight className="h-4 w-4 text-ink-soft/40 transition-colors group-hover:text-forest" />
+            </Link>
+            <div className="mt-4 flex items-center justify-between border-t border-ink/5 pt-3 text-[11px] font-semibold text-ink-soft/60">
+              <span>Member since {formatDate(listing.user.createdAt)}</span>
+              <Link href={`/profile/${listing.user.id}`} className="text-forest hover:underline">
+                View ads
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-ink/5 bg-paper p-6 shadow-card">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+              <Send className="h-4 w-4 text-forest" /> Message the seller
+            </h2>
+            <p className="mt-1 text-[11px] leading-relaxed text-ink-soft/70">
+              Leave your number and the seller will reach out. No account needed.
+            </p>
+            <form action={createInquiry} className="mt-4 flex flex-col gap-2.5">
               <input type="hidden" name="listingId" value={listing.id} />
               <input
                 name="senderName"
@@ -218,7 +336,7 @@ export default async function ListingDetailPage(props: {
                 className={fieldClass}
               />
               <div className="flex">
-                <span className="flex items-center rounded-l-xl border border-r-0 border-zinc-200 bg-zinc-100 px-3 text-sm font-bold text-zinc-500">
+                <span className="flex items-center rounded-l-xl border border-r-0 border-ink/10 bg-cream px-3 text-sm font-bold text-ink-soft/60">
                   +91
                 </span>
                 <input
@@ -228,7 +346,7 @@ export default async function ListingDetailPage(props: {
                   inputMode="numeric"
                   defaultValue={sessionUser?.phone ?? ""}
                   placeholder="98XXXXXXXX"
-                  className={`w-full rounded-r-xl ${fieldClass}`}
+                  className={`${fieldClass} rounded-l-none border-l-0`}
                 />
               </div>
               <textarea
@@ -236,38 +354,56 @@ export default async function ListingDetailPage(props: {
                 required
                 minLength={5}
                 rows={3}
-                placeholder="Is this still available?"
+                placeholder="Hi, is this still available?"
                 className={fieldClass}
-              ></textarea>
+              />
               <button
                 type="submit"
-                className="rounded-xl bg-blue-600 py-3 font-bold text-white transition-colors hover:bg-blue-700"
+                className="mt-1 flex items-center justify-center gap-2 rounded-xl bg-ink py-3 text-sm font-black text-cream transition-colors hover:bg-forest"
               >
-                Send Inquiry
+                Send inquiry <Send className="h-3.5 w-3.5" />
               </button>
             </form>
           </div>
 
-          {/* Safety Tips */}
-          <div className="rounded-3xl bg-blue-50 p-8">
-             <h3 className="mb-4 font-bold text-blue-900">Palej Safety Tips</h3>
-             <ul className="flex flex-col gap-3 text-sm text-blue-800/80">
-                <li className="flex gap-2">
-                  <div className="mt-1 h-1 w-1 shrink-0 rounded-full bg-blue-400"></div>
-                  Meet the seller in a public place in Palej.
-                </li>
-                <li className="flex gap-2">
-                  <div className="mt-1 h-1 w-1 shrink-0 rounded-full bg-blue-400"></div>
-                  Check the item or service details before paying.
-                </li>
-                <li className="flex gap-2">
-                  <div className="mt-1 h-1 w-1 shrink-0 rounded-full bg-blue-400"></div>
-                  Do not pay in advance via online transfer unless verified.
-                </li>
-             </ul>
+          <div className="rounded-3xl bg-ink p-6 text-cream">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <ShieldCheck className="h-4 w-4 text-saffron" /> Stay safe in Palej
+            </h2>
+            <ul className="mt-3 space-y-2 text-xs leading-relaxed text-cream/60">
+              <li>Meet in a public place around Palej.</li>
+              <li>Check the item or service before paying.</li>
+              <li>Never pay in advance to unverified people.</li>
+            </ul>
           </div>
-        </div>
+        </aside>
       </div>
+
+      {similarListings.length > 0 && (
+        <section className="mt-14">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-forest">
+                Keep looking
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-semibold text-ink">
+                More in {listing.category.name}
+              </h2>
+            </div>
+            <Link
+              href={`/browse?category=${listing.category.slug}`}
+              className="flex items-center gap-1 text-sm font-bold text-forest hover:text-forest-deep"
+            >
+              See all <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {similarListings.map((item) => (
+              <ListingCard key={item.id} listing={item} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

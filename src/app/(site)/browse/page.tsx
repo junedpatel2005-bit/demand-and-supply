@@ -1,202 +1,268 @@
-import { prisma } from "@/lib/prisma";
-import { ItemCondition, MarketSide, Pillar, Prisma } from "@prisma/client";
 import Link from "next/link";
-import Image from "next/image";
-import { MapPin, Tag, Filter, Search } from "lucide-react";
+import type { ItemCondition, MarketSide, Pillar } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { PackageSearch, Search, X } from "lucide-react";
+import BrowseFilters from "@/components/browse/BrowseFilters";
+import SortSelect from "@/components/browse/SortSelect";
+import ListingCard from "@/components/marketplace/ListingCard";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-export default async function BrowsePage(props: {
-  searchParams: Promise<{
-    category?: string;
-    side?: string;
-    pillar?: string;
-    condition?: string;
-    q?: string;
-  }>;
-}) {
-  const searchParams = await props.searchParams;
-  const { category, side, pillar, condition, q } = searchParams;
+type BrowseParams = {
+  category?: string;
+  side?: string;
+  pillar?: string;
+  condition?: string;
+  q?: string;
+  sort?: string;
+  isOffer?: string;
+};
 
-  const where: Prisma.ListingWhereInput = {
-    status: "ACTIVE",
-  };
+const conditionLabels: Record<string, string> = {
+  NEW: "New",
+  OLD: "Used",
+  EXCHANGE: "Exchange",
+};
+
+const pillarLabels: Record<string, string> = {
+  GOODS: "Goods",
+  SERVICE: "Services",
+  JOB: "Jobs",
+  INFO: "Info",
+};
+
+export default async function BrowsePage(props: { searchParams: Promise<BrowseParams> }) {
+  const searchParams = await props.searchParams;
+  const q = searchParams.q?.trim() ?? "";
+
+  const side = Object.values(["DEMAND", "SUPPLY"] as const).includes(
+    searchParams.side as "DEMAND" | "SUPPLY",
+  )
+    ? (searchParams.side as "DEMAND" | "SUPPLY")
+    : undefined;
+  const pillar = Object.values(["GOODS", "SERVICE", "JOB", "INFO"] as const).includes(
+    searchParams.pillar as "GOODS" | "SERVICE" | "JOB" | "INFO",
+  )
+    ? (searchParams.pillar as "GOODS" | "SERVICE" | "JOB" | "INFO")
+    : undefined;
+  const condition = Object.values(["NEW", "OLD", "EXCHANGE"] as const).includes(
+    searchParams.condition as "NEW" | "OLD" | "EXCHANGE",
+  )
+    ? (searchParams.condition as "NEW" | "OLD" | "EXCHANGE")
+    : undefined;
+  const category = searchParams.category?.trim() || undefined;
+  const offerOnly = searchParams.isOffer === "1";
+  const sort =
+    searchParams.sort === "price-low" || searchParams.sort === "price-high"
+      ? searchParams.sort
+      : "newest";
+  const activeFilterCount = [category, side, pillar, condition, offerOnly ? "1" : undefined].filter(
+    Boolean,
+  ).length;
+
+  const where: Prisma.ListingWhereInput = { status: "ACTIVE" };
 
   if (category) {
-    where.category = {
-      is: { OR: [{ slug: category }, { parent: { slug: category } }] },
-    };
+    where.category = { is: { OR: [{ slug: category }, { parent: { slug: category } }] } };
   }
-  if (side && Object.values(MarketSide).includes(side as MarketSide)) {
-    where.side = side as MarketSide;
-  }
-  if (pillar && Object.values(Pillar).includes(pillar as Pillar)) {
-    where.pillar = pillar as Pillar;
-  }
-  if (condition && Object.values(ItemCondition).includes(condition as ItemCondition)) {
-    where.condition = condition as ItemCondition;
-  }
+  if (side) where.side = side as MarketSide;
+  if (pillar) where.pillar = pillar as Pillar;
+  if (condition) where.condition = condition as ItemCondition;
+  if (offerOnly) where.isOffer = true;
   if (q) {
     where.OR = [
       { title: { contains: q, mode: "insensitive" } },
       { description: { contains: q, mode: "insensitive" } },
+      { locality: { contains: q, mode: "insensitive" } },
     ];
   }
+
+  let orderBy: Prisma.ListingOrderByWithRelationInput = { createdAt: "desc" };
+  if (sort === "price-low") orderBy = { price: { sort: "asc", nulls: "last" } };
+  if (sort === "price-high") orderBy = { price: { sort: "desc", nulls: "last" } };
 
   const [listings, categories] = await Promise.all([
     prisma.listing.findMany({
       where,
-      include: { images: true, category: true },
-      orderBy: { createdAt: "desc" },
+      orderBy,
+      include: {
+        images: { orderBy: { sortOrder: "asc" } },
+        category: { select: { name: true } },
+      },
     }),
     prisma.category.findMany({
       where: { parentId: null },
       orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, slug: true },
     }),
   ]);
 
+  const filterParams = {
+    category,
+    side,
+    pillar,
+    condition,
+    isOffer: offerOnly ? "1" : undefined,
+    q: q || undefined,
+    sort,
+  };
+
+  const chips: { key: keyof BrowseParams; label: string }[] = [];
+  if (category) {
+    chips.push({
+      key: "category",
+      label: categories.find((item) => item.slug === category)?.name ?? category,
+    });
+  }
+  if (side) chips.push({ key: "side", label: side === "DEMAND" ? "Looking for" : "Offering" });
+  if (pillar) chips.push({ key: "pillar", label: pillarLabels[pillar] });
+  if (condition) chips.push({ key: "condition", label: conditionLabels[condition] });
+  if (offerOnly) chips.push({ key: "isOffer", label: "Special offers" });
+  if (q) chips.push({ key: "q", label: `“${q}”` });
+
+  function removeHref(key: keyof BrowseParams) {
+    const next = new URLSearchParams();
+    Object.entries(searchParams).forEach(([entryKey, value]) => {
+      if (value && entryKey !== key) next.set(entryKey, value);
+    });
+    const qs = next.toString();
+    return qs ? `/browse?${qs}` : "/browse";
+  }
+
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex flex-col gap-8 md:flex-row">
-        {/* Filters Sidebar */}
-        <aside className="w-full shrink-0 md:w-64">
-          <div className="sticky top-24 flex flex-col gap-6">
-            <div className="flex items-center justify-between border-b pb-4">
-              <h2 className="flex items-center gap-2 text-lg font-bold">
-                <Filter className="h-4 w-4" /> Filters
-              </h2>
-              {(category || side || pillar || condition) && (
-                <Link href="/browse" className="text-xs text-blue-600 hover:underline">
-                  Clear All
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-ink-soft/40">
+        <Link href="/" className="hover:text-forest">
+          Home
+        </Link>
+        <span>/</span>
+        <span className="text-forest">Browse</span>
+        {activeFilterCount > 0 && (
+          <span className="rounded-full bg-saffron-soft px-2 py-0.5 text-[10px] font-black text-rust">
+            {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""}
+          </span>
+        )}
+      </div>
+
+      <header className="mt-3 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">
+            {category
+              ? (categories.find((item) => item.slug === category)?.name ?? "Browse")
+              : pillar
+                ? pillarLabels[pillar]
+                : "Everything in Palej"}
+          </h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            {listings.length} live listing{listings.length === 1 ? "" : "s"}
+            {q ? ` for “${q}”` : ""} · goods, services, jobs and information
+          </p>
+        </div>
+
+        <form
+          action="/browse"
+          method="get"
+          className="flex w-full max-w-md items-center gap-2 rounded-full border border-ink/10 bg-paper py-1.5 pl-4 pr-1.5 shadow-card"
+        >
+          <Search className="h-4 w-4 shrink-0 text-ink-soft/50" />
+          <input
+            name="q"
+            defaultValue={q}
+            placeholder="Search in Palej…"
+            className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-soft/40"
+          />
+          {category && <input type="hidden" name="category" value={category} />}
+          {side && <input type="hidden" name="side" value={side} />}
+          {pillar && <input type="hidden" name="pillar" value={pillar} />}
+          {condition && <input type="hidden" name="condition" value={condition} />}
+          {offerOnly && <input type="hidden" name="isOffer" value="1" />}
+          {sort !== "newest" && <input type="hidden" name="sort" value={sort} />}
+          <button
+            type="submit"
+            className="shrink-0 rounded-full bg-forest px-4 py-1.5 text-xs font-bold text-cream transition-colors hover:bg-forest-deep"
+          >
+            Search
+          </button>
+        </form>
+      </header>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <BrowseFilters
+          categories={categories}
+          params={{
+            category,
+            side,
+            pillar,
+            condition,
+            isOffer: offerOnly ? "1" : undefined,
+            q: q || undefined,
+            sort,
+          }}
+        />
+
+        <main>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-ink-soft/60">
+              Showing <span className="text-ink">{listings.length}</span> result
+              {listings.length === 1 ? "" : "s"}
+            </p>
+            <SortSelect value={sort} params={filterParams} />
+          </div>
+
+          {chips.length > 0 && (
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              {chips.map((chip) => (
+                <Link
+                  key={chip.key}
+                  href={removeHref(chip.key)}
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-sage px-3 py-1.5 text-xs font-bold text-forest transition-colors hover:bg-sage-deep"
+                >
+                  {chip.label}
+                  <X className="h-3 w-3 opacity-50 group-hover:opacity-100" />
                 </Link>
-              )}
+              ))}
+              <Link
+                href="/browse"
+                className="text-xs font-bold text-ink-soft/50 underline-offset-4 hover:text-rust hover:underline"
+              >
+                Clear all
+              </Link>
             </div>
-
-            {/* Market Side Filter */}
-            <div>
-              <h3 className="mb-3 font-semibold text-zinc-700">Market Side</h3>
-              <div className="flex flex-col gap-2">
-                {["DEMAND", "SUPPLY"].map((s) => (
-                  <Link
-                    key={s}
-                    href={{ query: { ...searchParams, side: s } }}
-                    className={`rounded-lg px-3 py-2 text-sm transition-colors ${
-                      side === s ? "bg-blue-600 text-white font-bold" : "bg-white text-zinc-600 hover:bg-zinc-100"
-                    }`}
-                  >
-                    {s === "DEMAND" ? "Looking for (Demand)" : "Offering (Supply)"}
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            {/* Category Filter */}
-            <div>
-              <h3 className="mb-3 font-semibold text-zinc-700">Categories</h3>
-              <div className="flex flex-col gap-2">
-                {categories.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    href={{ query: { ...searchParams, category: cat.slug } }}
-                    className={`rounded-lg px-3 py-2 text-sm transition-colors ${
-                      category === cat.slug ? "bg-blue-600 text-white font-bold" : "bg-white text-zinc-600 hover:bg-zinc-100"
-                    }`}
-                  >
-                    {cat.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            {/* Condition Filter */}
-            <div>
-              <h3 className="mb-3 font-semibold text-zinc-700">Condition</h3>
-              <div className="flex flex-col gap-2">
-                {["NEW", "OLD", "EXCHANGE", "NA"].map((c) => (
-                  <Link
-                    key={c}
-                    href={{ query: { ...searchParams, condition: c } }}
-                    className={`rounded-lg px-3 py-2 text-sm transition-colors ${
-                      condition === c ? "bg-blue-600 text-white font-bold" : "bg-white text-zinc-600 hover:bg-zinc-100"
-                    }`}
-                  >
-                    {c}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        {/* Main Content */}
-        <main className="flex-1">
-          <div className="mb-6 flex items-center justify-between">
-            <h1 className="text-2xl font-bold text-zinc-800">
-              {q ? `Results for "${q}"` : "Browse All Listings"}
-              <span className="ml-2 text-sm font-normal text-zinc-500">({listings.length} items)</span>
-            </h1>
-          </div>
+          )}
 
           {listings.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {listings.map((listing) => (
-                <Link
-                  key={listing.id}
-                  href={`/listing/${listing.slug}`}
-                  className="group overflow-hidden rounded-2xl bg-white shadow-sm transition-all hover:shadow-md"
-                >
-                  <div className="relative aspect-video w-full bg-zinc-200">
-                    {listing.images[0] ? (
-                      <Image
-                        src={listing.images[0].url}
-                        alt={listing.title}
-                        fill
-                        className="object-cover transition-transform group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-zinc-400">
-                        <Tag className="h-12 w-12" />
-                      </div>
-                    )}
-                    <div className="absolute left-3 top-3 flex flex-col gap-1">
-                       <div className={`rounded-full px-3 py-1 text-[10px] font-bold text-white ${listing.side === "DEMAND" ? "bg-orange-500" : "bg-green-500"}`}>
-                         {listing.side}
-                       </div>
-                       {listing.isOffer && (
-                         <div className="rounded-full bg-red-500 px-3 py-1 text-[10px] font-bold text-white">
-                           OFFER
-                         </div>
-                       )}
-                    </div>
-                    <div className="absolute bottom-3 right-3 rounded-lg bg-black/60 px-2 py-1 text-sm font-bold text-white backdrop-blur-sm">
-                      {listing.price !== null ? `₹${listing.price.toLocaleString()}` : "Quote"}
-                    </div>
-                  </div>
-                  <div className="p-4">
-                    <div className="mb-1 text-xs font-bold uppercase tracking-wider text-blue-600">
-                      {listing.category.name}
-                    </div>
-                    <h3 className="mb-2 line-clamp-2 font-bold text-zinc-800 group-hover:text-blue-600">
-                      {listing.title}
-                    </h3>
-                    <div className="flex items-center gap-1 text-sm text-zinc-500">
-                      <MapPin className="h-3 w-3" />
-                      <span className="line-clamp-1">{listing.locality}</span>
-                    </div>
-                  </div>
-                </Link>
+                <ListingCard key={listing.id} listing={listing} />
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-3xl bg-white py-20 text-center shadow-sm">
-              <div className="mb-4 rounded-full bg-zinc-100 p-6">
-                <Search className="h-12 w-12 text-zinc-400" />
+            <div className="rounded-3xl border border-dashed border-ink/10 bg-paper px-6 py-16 text-center">
+              <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-sage text-forest">
+                <PackageSearch className="h-7 w-7" />
+              </span>
+              <h2 className="mt-4 font-display text-2xl font-semibold text-ink">
+                Nothing here yet
+              </h2>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-ink-soft">
+                Try a different search or loosen the filters — or be the first to post something in
+                Palej.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <Link
+                  href="/browse"
+                  className="rounded-full border border-ink/10 bg-cream px-5 py-2.5 text-sm font-bold text-ink transition-colors hover:border-forest/30 hover:text-forest"
+                >
+                  Clear filters
+                </Link>
+                <Link
+                  href="/post-ad"
+                  className="rounded-full bg-forest px-5 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-forest-deep"
+                >
+                  Post a free ad
+                </Link>
               </div>
-              <h3 className="text-xl font-bold text-zinc-800">No matching listings found</h3>
-              <p className="mt-2 text-zinc-500">Try adjusting your filters or search keywords.</p>
-              <Link href="/browse" className="mt-6 font-bold text-blue-600 hover:underline">
-                Clear all filters
-              </Link>
             </div>
           )}
         </main>
